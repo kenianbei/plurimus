@@ -99,6 +99,11 @@ pub enum UiSystems {
     /// Widget screen areas are attached and computed, and
     /// [`ComputedDisabled`] is resolved; before [`PickingSystems::Backend`].
     Areas,
+    /// Navigation maps rebuild and wheel input routes; after
+    /// [`PickingSystems::Hover`], so the frame's pointer events have run.
+    Route,
+    // Declared last though it runs second, so the earlier variants keep
+    // their discriminants.
     /// Every [`ScrollOffset`] whose area or content changed is clamped back
     /// inside it, and a reveal held while its area was empty lands; after
     /// [`Areas`](Self::Areas), before [`PickingSystems::Backend`], so the
@@ -106,9 +111,6 @@ pub enum UiSystems {
     /// places areas or sizes content after `Areas` orders that work before
     /// this.
     Settle,
-    /// Navigation maps rebuild and wheel input routes; after
-    /// [`PickingSystems::Hover`], so the frame's pointer events have run.
-    Route,
 }
 
 /// Rasterizes widget entities into terminal camera buffers and drives
