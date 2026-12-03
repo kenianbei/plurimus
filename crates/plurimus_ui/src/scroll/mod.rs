@@ -13,7 +13,8 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::prelude::{
-    Commands, Component, EntityEvent, MessageReader, Mut, On, Query, Res, With, Without,
+    Changed, Commands, Component, EntityEvent, MessageReader, Mut, On, Or, Query, Res, With,
+    Without,
 };
 use bevy_ecs::world::DeferredWorld;
 use bevy_picking::pointer::PointerInput;
@@ -130,19 +131,26 @@ fn release_scroll_area(mut world: DeferredWorld, context: HookContext) {
     world
         .commands()
         .entity(context.entity)
-        .try_remove::<RasterDeferred>();
+        .try_remove::<(RasterDeferred, PendingReveal)>();
 }
 
 /// Scroll offset in cells from the content's top-left.
 ///
-/// Systems mutating it clamp to the [`max_offset`] of the content in the
-/// area's [`ScrollArea::viewport`]; the render side only reads it
+/// Kept within the [`max_offset`] of the content in the area's
+/// [`ScrollArea::viewport`]: systems mutating it clamp, and
+/// [`UiSystems::Settle`](crate::UiSystems::Settle) clamps it again whenever
+/// the area or the content changes under it. The render side only reads it
 /// (extraction is one-directional).
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScrollOffset(pub Position);
 
 /// Reveals a content-space rect by minimally adjusting the entity's
 /// [`ScrollOffset`]. Emits [`ValueChange<Position>`] when it moves.
+///
+/// Against an empty viewport - a hidden widget, or one not laid out yet -
+/// there is nothing to reveal into, so the reveal waits and lands in
+/// [`UiSystems::Settle`](crate::UiSystems::Settle) once the area has room.
+/// The last reveal wins, over any offset written meanwhile.
 #[derive(EntityEvent, Debug, Clone, Copy)]
 pub struct ScrollIntoView {
     /// The scroll-area entity.
@@ -292,6 +300,10 @@ fn stepped_offset(offset: u16, step: i32, max: u16) -> u16 {
         .clamp(0, i32::from(max)) as u16
 }
 
+/// A reveal that arrived while its area had no viewport.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct PendingReveal(Rect);
+
 pub(crate) fn scroll_into_view(
     event: On<ScrollIntoView>,
     mut areas: OffsetQuery,
@@ -300,25 +312,55 @@ pub(crate) fn scroll_into_view(
     let Ok((computed, scroll, mut offset)) = areas.get_mut(event.entity) else {
         return;
     };
-    let viewport = scroll.viewport(computed.0);
-    let max = scroll.max_offset(computed.0);
-    let revealed = Position::new(
-        reveal_axis(
-            offset.0.x,
-            event.target.x,
-            event.target.width,
-            viewport.width,
-        )
-        .min(max.x),
-        reveal_axis(
-            offset.0.y,
-            event.target.y,
-            event.target.height,
-            viewport.height,
-        )
-        .min(max.y),
-    );
+    if scroll.viewport(computed.0).is_empty() {
+        commands
+            .entity(event.entity)
+            .insert(PendingReveal(event.target));
+        return;
+    }
+    let revealed = revealed_offset(*scroll, computed.0, offset.0, event.target);
     apply_offset(event.entity, revealed, &mut offset, &mut commands);
+}
+
+/// The offset nearest `offset` that shows `target`, clamped to the content.
+fn revealed_offset(scroll: ScrollArea, area: Rect, offset: Position, target: Rect) -> Position {
+    let viewport = scroll.viewport(area);
+    let max = scroll.max_offset(area);
+    Position::new(
+        reveal_axis(offset.x, target.x, target.width, viewport.width).min(max.x),
+        reveal_axis(offset.y, target.y, target.height, viewport.height).min(max.y),
+    )
+}
+
+/// Lands a held reveal, or clamps the offset, wherever the area or the
+/// content moved under an unchanged offset - the one writer that does not
+/// clamp for itself.
+pub(crate) fn settle_scroll_offsets(
+    mut areas: Query<
+        (
+            Entity,
+            &ComputedWidgetArea,
+            &ScrollArea,
+            &mut ScrollOffset,
+            Option<&PendingReveal>,
+        ),
+        Or<(Changed<ComputedWidgetArea>, Changed<ScrollArea>)>,
+    >,
+    mut commands: Commands,
+) {
+    for (entity, computed, scroll, mut offset, pending) in &mut areas {
+        if scroll.viewport(computed.0).is_empty() {
+            continue;
+        }
+        let settled = if let Some(PendingReveal(target)) = pending {
+            commands.entity(entity).remove::<PendingReveal>();
+            revealed_offset(*scroll, computed.0, offset.0, *target)
+        } else {
+            let max = scroll.max_offset(computed.0);
+            Position::new(offset.0.x.min(max.x), offset.0.y.min(max.y))
+        };
+        apply_offset(entity, settled, &mut offset, &mut commands);
+    }
 }
 
 /// Writes `position` into the entity's [`ScrollOffset`], emitting

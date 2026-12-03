@@ -99,6 +99,13 @@ pub enum UiSystems {
     /// Widget screen areas are attached and computed, and
     /// [`ComputedDisabled`] is resolved; before [`PickingSystems::Backend`].
     Areas,
+    /// Every [`ScrollOffset`] whose area or content changed is clamped back
+    /// inside it, and a reveal held while its area was empty lands; after
+    /// [`Areas`](Self::Areas), before [`PickingSystems::Backend`], so the
+    /// frame's pointer events address what is drawn. A widget library that
+    /// places areas or sizes content after `Areas` orders that work before
+    /// this.
+    Settle,
     /// Navigation maps rebuild and wheel input routes; after
     /// [`PickingSystems::Hover`], so the frame's pointer events have run.
     Route,
@@ -187,6 +194,9 @@ fn add_schedule(app: &mut App) {
             UiSystems::Areas
                 .after(CameraSystems::ResolveViewports)
                 .before(PickingSystems::Backend),
+            UiSystems::Settle
+                .after(UiSystems::Areas)
+                .before(PickingSystems::Backend),
             UiSystems::Route.after(PickingSystems::Hover),
         ),
     );
@@ -206,6 +216,7 @@ fn add_schedule(app: &mut App) {
                 .chain()
                 .in_set(UiSystems::Areas),
             interaction::propagate_disabled.in_set(UiSystems::Areas),
+            scroll::settle_scroll_offsets.in_set(UiSystems::Settle),
             pointer::pick_widgets.in_set(PickingSystems::Backend),
             pointer::confine_hits
                 .after(PickingSystems::Backend)
