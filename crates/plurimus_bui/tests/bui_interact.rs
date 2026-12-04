@@ -15,7 +15,7 @@ use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiArea, UiWidget};
 use plurimus_test::{click, move_to, press_key, release_at, send_focus, send_press_at, set_focus};
 use plurimus_ui::bevy_picking::Pickable;
-use plurimus_ui::bevy_picking::events::{PointerClick, PointerPress};
+use plurimus_ui::bevy_picking::events::{PointerCancel, PointerClick, PointerPress};
 use plurimus_ui::{Activate, Hovered, InteractionDisabled, ModalOpen, Pressed};
 use plurimus_widgets::WidgetsPlugin;
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
@@ -490,10 +490,21 @@ fn a_slow_click_on_a_node_inside_a_frame_that_is_no_pick_still_clicks_the_node()
     assert_eq!(app.world().resource::<Clicks>().0, [node]);
 }
 
+#[derive(Resource, Default)]
+struct Cancels(Vec<Entity>);
+
+fn count_cancels(app: &mut App, entity: Entity) {
+    app.init_resource::<Cancels>();
+    app.world_mut()
+        .entity_mut(entity)
+        .observe(|cancel: On<PointerCancel>, mut log: ResMut<Cancels>| log.0.push(cancel.entity));
+}
+
 #[test]
-fn losing_focus_ends_a_press_made_through_a_label() {
+fn losing_focus_cancels_a_press_made_through_a_label() {
     let mut app = app();
     let (widget, _) = labelled_widget(&mut app);
+    count_cancels(&mut app, widget);
     settle(&mut app);
     send_press_at(&mut app, 2, 0);
     app.update();
@@ -503,4 +514,52 @@ fn losing_focus_ends_a_press_made_through_a_label() {
     app.update();
 
     assert!(!app.world().entity(widget).contains::<Pressed>());
+    assert_eq!(app.world().resource::<Cancels>().0, [widget]);
+}
+
+/// A second widget beside the labelled one, to press once the first gesture
+/// is over.
+fn neighbour(app: &mut App) -> Entity {
+    app.world_mut()
+        .spawn((
+            UiWidget::new(Paragraph::new("")),
+            UiArea::Fixed(Rect::new(12, 0, 4, 2)),
+            Hovered::default(),
+        ))
+        .id()
+}
+
+#[test]
+fn a_label_despawned_under_its_press_ends_the_press_on_release() {
+    let mut app = app();
+    let (widget, label) = labelled_widget(&mut app);
+    let other = neighbour(&mut app);
+    settle(&mut app);
+    send_press_at(&mut app, 2, 0);
+    app.world_mut().entity_mut(label).despawn();
+    app.update();
+
+    release_at(&mut app, 2, 0);
+    app.update();
+    assert!(!app.world().entity(widget).contains::<Pressed>());
+
+    send_press_at(&mut app, 13, 0);
+    assert!(app.world().entity(other).contains::<Pressed>());
+}
+
+#[test]
+fn a_label_despawned_under_its_press_ends_the_press_on_focus_loss() {
+    let mut app = app();
+    let (widget, label) = labelled_widget(&mut app);
+    count_cancels(&mut app, widget);
+    settle(&mut app);
+    send_press_at(&mut app, 2, 0);
+    app.world_mut().entity_mut(label).despawn();
+    app.update();
+
+    send_focus(&mut app, false);
+    app.update();
+
+    assert!(!app.world().entity(widget).contains::<Pressed>());
+    assert_eq!(app.world().resource::<Cancels>().0, [widget]);
 }

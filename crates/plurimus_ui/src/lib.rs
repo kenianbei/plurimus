@@ -23,6 +23,7 @@
 //! its look from the app's theme rather than owning one, so widgets from
 //! different crates restyle together.
 
+mod cancel;
 mod cursor;
 mod focus;
 mod hits;
@@ -239,7 +240,8 @@ fn add_schedule(app: &mut App) {
                 .before(PickingSystems::Hover),
             // After picking's input, before the hover pass releases the
             // capture it reads.
-            pointer::cancel_gestures
+            (cancel::cancel_orphaned_press, cancel::cancel_gestures)
+                .chain()
                 .after(PickingSystems::ProcessInput)
                 .before(PickingSystems::Hover),
             (nav::build_navigation_map, scroll::route_wheel).in_set(UiSystems::Route),

@@ -22,7 +22,7 @@ use bevy_input_focus::tab_navigation::TabIndex;
 use bevy_input_focus::{FocusCause, InputFocus, InputFocusVisible};
 use bevy_math::{Vec2, Vec3};
 use bevy_picking::backend::{HitData, PointerHits};
-use bevy_picking::events::{Pointer, PointerCancel, PointerClick, PointerPress, PointerRelease};
+use bevy_picking::events::{Pointer, PointerClick, PointerPress, PointerRelease};
 use bevy_picking::hover::PointerCaptureMap;
 use bevy_picking::pointer::{
     Location, PointerAction, PointerButton, PointerId, PointerInput, PointerLocation,
@@ -296,7 +296,7 @@ pub(crate) struct PressedWidget<'w, 's> {
 }
 
 impl PressedWidget<'_, '_> {
-    fn of(&self, hit: Entity) -> Option<Entity> {
+    pub(crate) fn of(&self, hit: Entity) -> Option<Entity> {
         if self.areas.contains(hit) {
             return Some(hit);
         }
@@ -423,47 +423,4 @@ fn dismiss_on_barrier_press(
 ) {
     press.propagate(false);
     modal.dismiss_all(DismissCause::Press, &mut commands);
-}
-
-/// bevy's own cancel reaches nothing: the hover map is emptied for a
-/// cancelled pointer before its events run. So a cancel ends the gesture
-/// from here, with the event bevy would have sent: to what was captured,
-/// the capture being the gesture, or with no capture to every pressed
-/// widget, which is how an uncaptured upstream widget's ends.
-pub(crate) fn cancel_gestures(
-    mut inputs: MessageReader<PointerInput>,
-    capture: Res<PointerCaptureMap>,
-    pressed: Query<(Entity, &ComputedUiCamera), (With<Pressed>, With<ComputedWidgetArea>)>,
-    widget: PressedWidget,
-    mut commands: Commands,
-) {
-    for input in inputs.read() {
-        if !matches!(input.action, PointerAction::Cancel) {
-            continue;
-        }
-        let pointer = Pointer::new(input.pointer_id, input.location.clone());
-        if let Some((entity, hit)) = capture.get(&input.pointer_id) {
-            cancel(entity, &pointer, hit.clone(), &mut commands);
-            if let Some(widget) = widget.of(entity) {
-                commands.entity(widget).remove::<Pressed>();
-            }
-            continue;
-        }
-        for (entity, camera) in &pressed {
-            let Some(camera) = camera.0 else {
-                continue;
-            };
-            let hit = HitData::new(camera, 0.0, None, None);
-            cancel(entity, &pointer, hit, &mut commands);
-            commands.entity(entity).remove::<Pressed>();
-        }
-    }
-}
-
-fn cancel(entity: Entity, pointer: &Pointer, hit: HitData, commands: &mut Commands) {
-    commands.trigger(PointerCancel {
-        entity,
-        pointer: pointer.clone(),
-        hit,
-    });
 }
