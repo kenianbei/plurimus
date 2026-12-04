@@ -335,8 +335,6 @@ pub(crate) fn scroll_into_view(
     apply_offset(event.entity, revealed, &mut offset, &mut commands);
 }
 
-/// Lands a held reveal, or clamps the offset, wherever it, the area or the
-/// content moved.
 pub(crate) fn settle_scroll_offsets(
     mut areas: Query<
         (

@@ -104,8 +104,9 @@ pub enum UiSystems {
     Route,
     // Declared last though it runs second, so the earlier variants keep
     // their discriminants.
-    /// Every [`ScrollOffset`] whose area or content changed is clamped back
-    /// inside it, and a reveal held while its area was empty lands; after
+    /// Every [`ScrollOffset`] that moved, or whose area or content changed,
+    /// is clamped back inside it, and a reveal held while its area was empty
+    /// lands; after
     /// [`Areas`](Self::Areas), before [`PickingSystems::Backend`], so the
     /// frame's pointer events address what is drawn. A widget library that
     /// places areas or sizes content after `Areas` orders that work before
