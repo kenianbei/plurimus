@@ -41,7 +41,7 @@ impl LabelFrame {
         paragraph.block(Block::new().padding(Padding::horizontal(self.padding)))
     }
 
-    fn reserved(self) -> u16 {
+    pub(crate) fn reserved(self) -> u16 {
         let decoration = Line::from(self.prefix).width() + Line::from(self.suffix).width();
         u16::try_from(decoration)
             .unwrap_or(u16::MAX)

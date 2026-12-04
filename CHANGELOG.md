@@ -30,6 +30,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and a pane without one stays plain. The pane keeps its own stylist, so the
   focus-within highlight and the title's fit are unchanged; matching an app's
   rounded frame no longer means taking the pane's look with `StylistDisabled`.
+- **`button_width(label)`**, the cells a stock `button` draws in, its brackets
+  included: the narrowest rect that cuts nothing of the label, measured by
+  display width so a double-width glyph counts as two. The stylist draws through
+  the same frame, so a host sizing a bevy_ui node for a button asks here rather
+  than copying the decoration, and cannot drift from it - which since
+  `UiTheme::overflow` would cut the label.
 
 ### Changed
 

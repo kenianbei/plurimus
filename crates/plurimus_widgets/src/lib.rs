@@ -43,7 +43,7 @@ pub use plurimus_ui::{Activate, ValueChange};
 pub use ratatui_textarea;
 pub use ratatui_widgets;
 
-pub use button::button;
+pub use button::{button, button_width};
 pub use checkbox::checkbox;
 pub use listbox::{ListBoxCursor, ListBoxSelectionMarker, ListBoxStripe, list_item, listbox};
 pub use menu::{menu_button, menu_item, menu_popup};

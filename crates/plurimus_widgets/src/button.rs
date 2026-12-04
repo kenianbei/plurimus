@@ -19,6 +19,25 @@ use plurimus_ui::UiLabel;
 use plurimus_ui::{Hovered, UiTheme};
 use plurimus_ui::{LabeledQuery, StylistCache, restyle};
 
+const BUTTON_FRAME: LabelFrame = LabelFrame {
+    prefix: "[ ",
+    suffix: " ]",
+    alignment: Alignment::Center,
+    ..LabelFrame::PLAIN
+};
+
+/// The cells a stock [`button`] labelled `label` draws in, its decoration
+/// included: the narrowest rect that cuts nothing of the label.
+///
+/// A host sizing a node for a button asks here rather than copying the
+/// decoration, so the two cannot drift apart.
+#[must_use]
+pub fn button_width(label: &Line<'_>) -> u16 {
+    u16::try_from(label.width())
+        .unwrap_or(u16::MAX)
+        .saturating_add(BUTTON_FRAME.reserved())
+}
+
 /// Spawn bundle for a standard button: a tab stop emitting
 /// [`Activate`](crate::Activate).
 pub fn button(label: impl Into<Line<'static>>) -> impl Bundle {
@@ -43,13 +62,7 @@ pub(crate) fn style_buttons(
         &focus,
         &mut buttons,
         |_, label, style| {
-            let frame = LabelFrame {
-                prefix: "[ ",
-                suffix: " ]",
-                alignment: Alignment::Center,
-                ..LabelFrame::PLAIN
-            };
-            UiWidget::new(FittedLabel::new(label, style, frame, theme.overflow))
+            UiWidget::new(FittedLabel::new(label, style, BUTTON_FRAME, theme.overflow))
         },
     );
 }
