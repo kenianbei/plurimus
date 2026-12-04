@@ -77,9 +77,7 @@ use bevy_ui::update::{propagate_ui_target_cameras, update_clipping_system};
 use bevy_ui::{
     ComputedUiRenderTargetInfo, ComputedUiTargetCamera, Node, UiStack, UiSystems, ui_layout_system,
 };
-use plurimus_core::{
-    CellSize, RasterizeSystems, TerminalRenderApp, TerminalRenderAppExt, TerminalRenderSystems,
-};
+use plurimus_core::{CellSize, RasterizeSystems, TerminalRenderApp, TerminalRenderAppExt};
 use plurimus_ui::UiPlugin;
 
 /// Runs `bevy_ui`'s layout and picking against terminal cameras, at
@@ -140,10 +138,8 @@ impl Plugin for BuiPlugin {
             .init_resource::<extract::ExtractedBuiNodes>();
         app.add_extract_systems(extract::extract_bui_nodes);
         app.add_terminal_systems(
-            TerminalRenderSystems::Rasterize,
-            rasterize::rasterize_bui
-                .in_set(RasterizeSystems::Ui)
-                .before(plurimus_core::WidgetRasterize),
+            RasterizeSystems::Ui,
+            rasterize::rasterize_bui.before(plurimus_core::WidgetRasterize),
         );
     }
 }

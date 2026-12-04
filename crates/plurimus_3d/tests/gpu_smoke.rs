@@ -8,6 +8,7 @@ use bevy_app::{App, PluginsState};
 use bevy_asset::Assets;
 use bevy_camera::Camera3d;
 use bevy_core_pipeline::tonemapping::{DebandDither, Tonemapping};
+use bevy_ecs::schedule::{LogLevel, ScheduleBuildSettings};
 use bevy_gltf::extensions::GltfExtensionHandlers;
 use bevy_light::DirectionalLight;
 use bevy_math::Vec3;
@@ -17,7 +18,7 @@ use bevy_render::view::Msaa;
 use bevy_shape::Cuboid;
 use bevy_transform::components::Transform;
 use plurimus_3d::{DepthFrame, DepthReadback, Plugin3d, Render3dPlugins, Strategy3d};
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
+use plurimus_core::{CorePlugin, TerminalCamera, TerminalRender, TerminalRenderApp, TerminalSize};
 use plurimus_test::composed_frame;
 
 fn wait_for_renderer(app: &mut App) {
@@ -104,6 +105,13 @@ fn renders_a_lit_cube_to_cells() {
     app.init_resource::<GltfExtensionHandlers>();
     app.add_plugins((PbrPlugin::default(), Plugin3d));
     app.insert_resource(TerminalSize::new(40, 12));
+    app.sub_app_mut(TerminalRenderApp)
+        .edit_schedule(TerminalRender, |schedule| {
+            schedule.set_build_settings(ScheduleBuildSettings {
+                hierarchy_detection: LogLevel::Error,
+                ..ScheduleBuildSettings::default()
+            });
+        });
     wait_for_renderer(&mut app);
     spawn_cube_scene(&mut app);
 

@@ -86,10 +86,8 @@ impl Plugin for Plugin3d {
         app.add_extract_systems(pipeline::extract_3d);
         app.add_terminal_systems(
             TerminalRenderSystems::Rasterize,
-            (
-                pipeline::reset_frame_depth.before(RasterizeSystems::World),
-                pipeline::rasterize_3d.in_set(RasterizeSystems::World),
-            ),
+            pipeline::reset_frame_depth.before(RasterizeSystems::World),
         );
+        app.add_terminal_systems(RasterizeSystems::World, pipeline::rasterize_3d);
     }
 }

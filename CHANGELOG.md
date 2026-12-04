@@ -34,6 +34,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   row and one column past its target. It now waits and lands once the area has
   room, for an app's own scroll areas too. `WidgetSystems::Layout` now runs
   before `UiSystems::Settle`.
+- **No redundant-edge warning at startup.** Every app that drew widgets, nodes,
+  or 2d or 3d entities logged that the `TerminalRender` hierarchy had a
+  redundant edge, because the stock pipelines placed their systems in both a
+  phase and the `RasterizeSystems` set inside it.
+  `TerminalRenderAppExt::add_terminal_systems` now takes any system set, so a
+  caller names the innermost one -
+  `add_terminal_systems(CompositeSystems::PostProcess, my_system)` - and passing
+  a `TerminalRenderSystems` phase still compiles.
 
 ## [0.10.1] - 2026-11-10
 

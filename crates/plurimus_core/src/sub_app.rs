@@ -84,9 +84,14 @@ mod sealed {
 /// sub-app grows one.
 pub trait TerminalRenderAppExt: sealed::Sealed {
     /// Adds systems to `set` within the [`TerminalRender`] schedule.
+    ///
+    /// Name the innermost set a system belongs in - a
+    /// [`RasterizeSystems`] or [`CompositeSystems`] variant already sits
+    /// inside its phase, so naming the phase as well is an edge bevy
+    /// reports as redundant.
     fn add_terminal_systems<M>(
         &mut self,
-        set: TerminalRenderSystems,
+        set: impl SystemSet,
         systems: impl IntoScheduleConfigs<ScheduleSystem, M>,
     ) -> &mut Self;
 
@@ -109,7 +114,7 @@ pub trait TerminalRenderAppExt: sealed::Sealed {
 impl TerminalRenderAppExt for App {
     fn add_terminal_systems<M>(
         &mut self,
-        set: TerminalRenderSystems,
+        set: impl SystemSet,
         systems: impl IntoScheduleConfigs<ScheduleSystem, M>,
     ) -> &mut Self {
         self.sub_app_mut(TerminalRenderApp)
