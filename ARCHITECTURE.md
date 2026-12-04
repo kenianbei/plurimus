@@ -96,26 +96,26 @@ their pixels from one formula, `CellSize::pixels`. Core also owns the subcell
 raster primitives in `raster` (halfblock and braille grids, blits, color
 averaging, `ColorDepth` downsampling), and the widget primitive: a `UiWidget`
 placed by `UiArea` and `UiCamera` is extracted and drawn in one sorted pass with
-no other crate involved, sorted by its `UiStackIndex`, then source entity, then
-a layer - the seam a pipeline drawing over a widget joins at, spawning its own
-`ExtractedWidget` at the widget's position and source and a higher layer so it
-sorts directly after it. The position is a number core reads and does not
-derive: `plurimus_ui` writes it from the entity tree, and on core alone every
-widget holds zero and draws by entity unless the app writes one. Its `Default`
-draws nothing, which is what a widget holds before its first restyle replaces
-it, so no widget library needs a blank of its own. Which camera a widget draws
-on, the crates agree on rather than each deriving: a `Propagate<UiCamera>` names
-it for an entity and everything beneath, bevy's hierarchy propagation lands
-`UiCamera` on what it reaches with a nearer one winning, and `ComputedUiCamera`
-is resolved once a frame in `CameraSystems::PropagateCameras` as that or else
-the default camera - so a child sits on its parent's camera without being told,
-and forgetting to say stops being a silent misplacement. Whether it draws at all
-is agreed the same way: a `Propagate<Hidden>` hides everything beneath it, and
-`Hidden` is what the propagation marks it with - once in `PropagateCameras` so
-input routes against it, and again in `Last`, where the same propagation runs a
-second time so a subtree hidden during the frame is not drawn by it. Every
-reader reads the landed marker, which is what lets a popover or a menu be hidden
-by its root alone. `UiArea` requires it, local to what being half of where;
+no other crate involved, sorted by its `UiStackIndex`, then source entity - the
+seam a pipeline drawing over a widget joins at, spawning its own
+`ExtractedWidget` at a higher position. The position is a number core reads and
+does not derive: `plurimus_ui` writes it from the entity tree, and on core alone
+every widget holds zero and draws by entity unless the app writes one. Its
+`Default` draws nothing, which is what a widget holds before its first restyle
+replaces it, so no widget library needs a blank of its own. Which camera a
+widget draws on, the crates agree on rather than each deriving: a
+`Propagate<UiCamera>` names it for an entity and everything beneath, bevy's
+hierarchy propagation lands `UiCamera` on what it reaches with a nearer one
+winning, and `ComputedUiCamera` is resolved once a frame in
+`CameraSystems::PropagateCameras` as that or else the default camera - so a
+child sits on its parent's camera without being told, and forgetting to say
+stops being a silent misplacement. Whether it draws at all is agreed the same
+way: a `Propagate<Hidden>` hides everything beneath it, and `Hidden` is what the
+propagation marks it with - once in `PropagateCameras` so input routes against
+it, and again in `Last`, where the same propagation runs a second time so a
+subtree hidden during the frame is not drawn by it. Every reader reads the
+landed marker, which is what lets a popover or a menu be hidden by its root
+alone. `UiArea` requires it, local to what being half of where;
 `CameraViewports` carries a camera to its viewport with the same default
 fallback, and `local_area` is `resolve_area`'s inverse, for a crate holding a
 screen rect that has to be stored camera-locally. `PresenterPlugin<B>` diffs the
