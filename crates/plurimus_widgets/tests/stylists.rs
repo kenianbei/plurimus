@@ -9,7 +9,7 @@ use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::{
     composed_styled_frame, set_focus, write_move_to, write_press_at, write_release_at,
 };
-use plurimus_ui::{InteractionDisabled, StylistDisabled, UiArea, UiStyle};
+use plurimus_ui::{InteractionDisabled, StylistDisabled, TextOverflow, UiArea, UiStyle, UiTheme};
 use plurimus_widgets::{
     RadioGroup, WidgetsPlugin, button, checkbox, checkbox_self_update, radio, radio_self_update,
     slider,
@@ -262,4 +262,64 @@ fn pane_border_follows_focus_within() {
         composed_styled_frame(&app),
         "clearing focus restores the idle border"
     );
+}
+
+#[test]
+fn a_pane_border_survives_focus_and_leaves_with_its_component() {
+    use plurimus_test::composed_frame;
+    use plurimus_widgets::ratatui_widgets::borders::BorderType;
+    use plurimus_widgets::{PaneBorder, pane};
+
+    let mut app = app(10, 3);
+    let side = app
+        .world_mut()
+        .spawn((
+            pane("side"),
+            PaneBorder(BorderType::Rounded),
+            UiArea::Fixed(Rect::new(0, 0, 10, 3)),
+        ))
+        .id();
+    let field = app
+        .world_mut()
+        .spawn((
+            button("hi"),
+            UiArea::Fixed(Rect::new(2, 1, 6, 1)),
+            ChildOf(side),
+        ))
+        .id();
+    let corner = |app: &App| composed_frame(app).chars().next();
+
+    app.update();
+    assert_eq!(corner(&app), Some('╭'));
+
+    set_focus(&mut app, field);
+    app.update();
+    assert_eq!(
+        corner(&app),
+        Some('╭'),
+        "the focus restyle keeps the border"
+    );
+
+    app.world_mut().entity_mut(side).remove::<PaneBorder>();
+    app.update();
+    assert_eq!(corner(&app), Some('┌'), "removing it redraws plain");
+}
+
+#[test]
+fn a_cut_pane_title_keeps_its_border() {
+    use plurimus_test::composed_frame;
+    use plurimus_widgets::ratatui_widgets::borders::BorderType;
+    use plurimus_widgets::{PaneBorder, pane};
+
+    let mut app = app(6, 3);
+    app.insert_resource(UiTheme::default().with_overflow(TextOverflow::Ellipsis("…")));
+    app.world_mut().spawn((
+        pane("a title far too long"),
+        PaneBorder(BorderType::Double),
+        UiArea::Fixed(Rect::new(0, 0, 6, 3)),
+    ));
+
+    app.update();
+
+    assert_eq!(composed_frame(&app).chars().next(), Some('╔'));
 }
