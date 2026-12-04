@@ -11,7 +11,6 @@ use bevy_ui::{
 };
 use plurimus_bui::bevy_ui_widgets::Button;
 use plurimus_bui::{BuiPlugin, ComputedNodeRect, node_cell_rects};
-use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::{CellSize, CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::{composed_frame, press_at, release_at};
 use plurimus_ui::Pressed;
@@ -157,7 +156,7 @@ fn a_partially_clipped_row_presses_only_where_drawn() {
 fn the_public_arithmetic_gives_every_node_the_rects_the_bridge_wrote() {
     let mut app = app();
     scrolled_scene(&mut app);
-    let viewport = Rect::new(0, 0, 8, 5);
+    let viewport = app.world().resource::<TerminalSize>().rect();
     let cell = app.world().resource::<CellSize>().vec();
     let mut nodes = app.world_mut().query::<(
         &ComputedNode,
@@ -171,7 +170,7 @@ fn the_public_arithmetic_gives_every_node_the_rects_the_bridge_wrote() {
         assert_eq!(ours, *written);
         clipped += usize::from(written.visible != written.rect);
     }
-    assert!(clipped >= 1, "row 1 is in view and clipped away: {clipped}");
+    assert!(clipped >= 1, "row 1 is in view and clipped away");
 }
 
 #[test]

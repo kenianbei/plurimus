@@ -20,7 +20,7 @@ use plurimus_core::{CellSize, ResolvedViewport};
 
 /// The node's laid-out rects in terminal cells, cut to its camera's viewport.
 /// Zero until the first layout pass, when no target camera resolves, or when
-/// the node lies wholly outside the viewport. Unlike
+/// no cell of the node is in view. Unlike
 /// [`ComputedWidgetArea`](plurimus_ui::ComputedWidgetArea), which the bridge
 /// writes only on upstream's text field, to place its caret, every laid-out
 /// node carries one.
@@ -108,8 +108,8 @@ pub(crate) fn node_boxes(
 }
 
 /// The node's rects in cells: its outer box, its content box, and the outer
-/// box under `clip`, each cut to `viewport`. `None` when the node lies wholly
-/// outside it.
+/// box under `clip`, each cut to `viewport`. `None` when no cell of the node
+/// is in view: it lies outside the viewport, or its box rounds to no cells.
 ///
 /// `viewport` is the viewport, in cells, of the camera the node is laid out
 /// through: its origin is added and the rects are cut to it. `cell` is a
