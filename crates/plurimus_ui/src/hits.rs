@@ -14,7 +14,7 @@ use bevy_picking::Pickable;
 use bevy_picking::backend::PointerHits;
 use bevy_picking::pointer::{PointerId, PointerLocation};
 use bevy_ui::ComputedNode;
-use plurimus_core::{CellSize, UiStackIndex, UiWidget};
+use plurimus_core::{CellSize, TerminalCamera, UiStackIndex, UiWidget};
 
 use crate::modal::ModalGuard;
 use crate::pointer::mouse_cell;
@@ -40,6 +40,7 @@ type StackedNode = (
 pub(crate) struct NodeHits<'w, 's> {
     nodes: Query<'w, 's, StackedNode, With<ComputedNode>>,
     parents: Query<'w, 's, &'static ChildOf>,
+    cameras: Query<'w, 's, (), With<TerminalCamera>>,
     blockers: ResMut<'w, NodeBlockers>,
 }
 
@@ -81,6 +82,10 @@ pub(crate) fn confine_hits(
         // last pick can be one.
         let mut blocker = None;
         for (entity, hit) in &mut pointer_hits.picks {
+            // A window's nodes keep the order `bevy_ui` drew them in.
+            if !nodes.cameras.contains(hit.camera) {
+                continue;
+            }
             let Some((node, position, blocks)) = nodes.stacked(*entity) else {
                 continue;
             };

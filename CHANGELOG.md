@@ -68,10 +68,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     press and the hover, as it would on a window, where a widget hit used to
     beat every node hit. A layout node laid over widgets, such as a full-screen
     container for toasts, needs `Pickable::IGNORE` to let presses through. A
-    press or release on a node inside a widget still reaches the widget: a label
-    drawn over a widget does not take its press. A wheel tick does not reach a
-    scrolling widget beneath a node that blocks, unless the node is inside that
-    widget, and the node receives bevy's `PointerScroll` instead.
+    press on a node inside a widget that takes presses is still a press on that
+    widget, with its drag, release and click: a label drawn over a widget does
+    not take its press. A wheel tick does not reach a scrolling widget beneath a
+    node that blocks, unless the node is inside that widget, and the node
+    receives bevy's `PointerScroll` instead.
   - **The position is `UiStackIndex`,** a new component in `plurimus_core` that
     `UiWidget` requires, and `ExtractedWidget::order` and `with_order` are now
     `u32` positions. `plurimus_ui` writes it once a frame in the new

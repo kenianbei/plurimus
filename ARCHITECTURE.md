@@ -300,32 +300,34 @@ mouse pointer from the window events `plurimus_term`'s sink writes, and orders
 the terminal's input ahead of its reading so a pump never lags it a frame; a
 cell is a pointer at its centre in `CellSize` pixels, and the batch a press ends
 is the sink's rule, so what follows a press lands a frame later against the
-state the press left. A primary press on a widget captures the pointer to it
-through `PointerCaptureMap`, so its drag and release reach it wherever the
-pointer goes, and marks it `Pressed`, a press on a node inside a widget being a
-press on that widget - the first one at or above what was hit, so a label drawn
-over a widget does not take its press - all but the widgets `bevy_ui_widgets`'
-own observers drive, which `UiPlugin` installs (every fontless plugin, and the
-`UiScale` three of them read): a `Button`, `Checkbox`, `RadioButton`, `Tab` or
-`MenuItem` presses, releases and clicks by bevy's hover map, as a node does, so
-a release off one lands off it. `click_cell` is how a widget tells a click that
-ended on it from one that did not, and `pointer_cell` reads the cell under any
-pointer event, both from the event's live position rather than its hit, which
-under capture is the press's. What a press may do is a two-marker vocabulary
-beside bevy's `Pickable`: an `InteractionDisabled` widget is inert rather than
-invisible - it is still a hit, so it blocks what is beneath, but no gesture
-starts on it and its press goes no higher - while wheel ticks still fall through
-it, consuming being the wheel router's own opt-in; `Pickable::IGNORE` is
-transparency, the widget keeping its area for nothing the pointer does; and
-`PressFocusDisabled` suppresses only the focus a press would move, so a toolbar
-control is tab-reachable without a click on it taking the keyboard. Disabled
-reaches a widget's descendants as hidden does, through `ComputedDisabled`,
-resolved in `Areas` and read on every input path and by the stylists alike, so a
-disabled container is inert inside rather than merely drawn so; the same pass
-writes `InteractionDisabled` onto what it reaches, since upstream's observers
-read the entity's own flag alone, and takes back only what it wrote. Focus
-otherwise follows a press to the first `TabIndex` carrier at or above what it
-lands on - a part of a widget focuses the widget - stopping at
+state the press left. A primary press on a widget captures the pointer through
+`PointerCaptureMap`, so its drag and release reach it wherever the pointer goes,
+and marks it `Pressed`. The widget is what was hit where that is a widget, else
+the first pick above it, so a label drawn over a widget does not take its press
+and a frame that is no pick takes nothing pressed inside it; and what is
+captured is the entity hit, whose events bubble to the widget, since bevy clicks
+only what it recorded as pressed. That holds for all but the widgets
+`bevy_ui_widgets`' own observers drive, which `UiPlugin` installs (every
+fontless plugin, and the `UiScale` three of them read): a `Button`, `Checkbox`,
+`RadioButton`, `Tab` or `MenuItem` presses, releases and clicks by bevy's hover
+map, as a node does, so a release off one lands off it. `click_cell` is how a
+widget tells a click that ended on it from one that did not, and `pointer_cell`
+reads the cell under any pointer event, both from the event's live position
+rather than its hit, which under capture is the press's. What a press may do is
+a two-marker vocabulary beside bevy's `Pickable`: an `InteractionDisabled`
+widget is inert rather than invisible - it is still a hit, so it blocks what is
+beneath, but no gesture starts on it and its press goes no higher - while wheel
+ticks still fall through it, consuming being the wheel router's own opt-in;
+`Pickable::IGNORE` is transparency, the widget keeping its area for nothing the
+pointer does; and `PressFocusDisabled` suppresses only the focus a press would
+move, so a toolbar control is tab-reachable without a click on it taking the
+keyboard. Disabled reaches a widget's descendants as hidden does, through
+`ComputedDisabled`, resolved in `Areas` and read on every input path and by the
+stylists alike, so a disabled container is inert inside rather than merely drawn
+so; the same pass writes `InteractionDisabled` onto what it reaches, since
+upstream's observers read the entity's own flag alone, and takes back only what
+it wrote. Focus otherwise follows a press to the first `TabIndex` carrier at or
+above what it lands on - a part of a widget focuses the widget - stopping at
 `PressFocusDisabled`, whose promise covers what is inside it but an upstream
 `Checkbox`, whose own press handler focuses it and is ordered after nothing, and
 at an open overlay's root, whose opener lies outside it; a walk that finds none,
@@ -432,12 +434,13 @@ widget spawned after the set ran - which draws beneath everything for that frame
 and is picked by area and entity alone. `ZIndex` and `GlobalZIndex` are bevy's,
 re-exported, and are the whole ordering vocabulary: a widget has no order of its
 own. Picking reads the same stack: the pass that confines other backends' hits
-to an open overlay also ranks bevy_ui's node hits by it, and the widget backend
-runs after that pass rather than inside `PickingSystems::Backend`, so bevy's
-hover map sees nodes and widgets as one order and whichever is higher takes the
-press and the hover, blocking what is beneath unless its `Pickable` says
-otherwise. `plurimus_bui` puts the set where bevy_ui builds its own stack and
-fills `UiStack` from it; this crate never writes `UiStack`, which a windowed
+to an open overlay also ranks bevy_ui's node hits by it where the camera is a
+terminal one, a window's keeping the order bevy_ui drew them in, and the widget
+backend runs after that pass rather than inside `PickingSystems::Backend`, so
+bevy's hover map sees nodes and widgets as one order and whichever is higher
+takes the press and the hover, blocking what is beneath unless its `Pickable`
+says otherwise. `plurimus_bui` puts the set where bevy_ui builds its own stack
+and fills `UiStack` from it; this crate never writes `UiStack`, which a windowed
 build leaves to bevy_ui.
 
 The interaction vocabulary itself is bevy's: `Hovered` is `bevy_picking`'s,

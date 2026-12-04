@@ -285,20 +285,24 @@ type Uncaptured = (
     Without<Tab>,
 );
 
-/// The widget a press on `hit` is a press on: the first one at or above it,
-/// so a node drawn over a widget does not take its press and a widget nested
-/// in another keeps its own.
+/// The widget a press on `hit` is a press on: `hit` itself where it is a
+/// widget, else the first pick above it. So a node drawn over a widget does
+/// not take its press, a widget nested in another keeps its own, and a frame
+/// that is no pick takes nothing pressed inside it.
 #[derive(SystemParam)]
 pub(crate) struct PressedWidget<'w, 's> {
-    areas: Query<'w, 's, (), With<ComputedWidgetArea>>,
+    areas: Query<'w, 's, Has<Hovered>, With<ComputedWidgetArea>>,
     parents: Query<'w, 's, &'static ChildOf>,
 }
 
 impl PressedWidget<'_, '_> {
     fn of(&self, hit: Entity) -> Option<Entity> {
-        std::iter::once(hit)
-            .chain(self.parents.iter_ancestors(hit))
-            .find(|&entity| self.areas.contains(entity))
+        if self.areas.contains(hit) {
+            return Some(hit);
+        }
+        self.parents
+            .iter_ancestors(hit)
+            .find(|&entity| self.areas.get(entity).is_ok_and(|is_pick| is_pick))
     }
 }
 
@@ -327,7 +331,10 @@ pub(crate) fn capture_press(
     if press.button != PointerButton::Primary {
         return;
     }
-    capture.capture(press.pointer.id, press.entity, press.hit.clone());
+    // What was hit is captured, not the widget: bevy clicks only what it
+    // recorded as pressed, and the hit's events bubble to the widget.
+    let hit = press.original_event_target();
+    capture.capture(press.pointer.id, hit, press.hit.clone());
     commands.entity(press.entity).insert(Pressed);
 }
 
@@ -420,13 +427,14 @@ fn dismiss_on_barrier_press(
 
 /// bevy's own cancel reaches nothing: the hover map is emptied for a
 /// cancelled pointer before its events run. So a cancel ends the gesture
-/// from here, with the event bevy would have sent: to the captured widget,
+/// from here, with the event bevy would have sent: to what was captured,
 /// the capture being the gesture, or with no capture to every pressed
 /// widget, which is how an uncaptured upstream widget's ends.
 pub(crate) fn cancel_gestures(
     mut inputs: MessageReader<PointerInput>,
     capture: Res<PointerCaptureMap>,
     pressed: Query<(Entity, &ComputedUiCamera), (With<Pressed>, With<ComputedWidgetArea>)>,
+    widget: PressedWidget,
     mut commands: Commands,
 ) {
     for input in inputs.read() {
@@ -436,6 +444,9 @@ pub(crate) fn cancel_gestures(
         let pointer = Pointer::new(input.pointer_id, input.location.clone());
         if let Some((entity, hit)) = capture.get(&input.pointer_id) {
             cancel(entity, &pointer, hit.clone(), &mut commands);
+            if let Some(widget) = widget.of(entity) {
+                commands.entity(widget).remove::<Pressed>();
+            }
             continue;
         }
         for (entity, camera) in &pressed {
@@ -444,6 +455,7 @@ pub(crate) fn cancel_gestures(
             };
             let hit = HitData::new(camera, 0.0, None, None);
             cancel(entity, &pointer, hit, &mut commands);
+            commands.entity(entity).remove::<Pressed>();
         }
     }
 }
@@ -454,5 +466,4 @@ fn cancel(entity: Entity, pointer: &Pointer, hit: HitData, commands: &mut Comman
         pointer: pointer.clone(),
         hit,
     });
-    commands.entity(entity).remove::<Pressed>();
 }

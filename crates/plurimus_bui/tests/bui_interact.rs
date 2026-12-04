@@ -13,9 +13,9 @@ use plurimus_bui::BuiPlugin;
 use plurimus_bui::bevy_ui_widgets::Button;
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiArea, UiWidget};
-use plurimus_test::{click, move_to, press_key, release_at, send_press_at, set_focus};
+use plurimus_test::{click, move_to, press_key, release_at, send_focus, send_press_at, set_focus};
 use plurimus_ui::bevy_picking::Pickable;
-use plurimus_ui::bevy_picking::events::PointerPress;
+use plurimus_ui::bevy_picking::events::{PointerClick, PointerPress};
 use plurimus_ui::{Activate, Hovered, InteractionDisabled, ModalOpen, Pressed};
 use plurimus_widgets::WidgetsPlugin;
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
@@ -421,4 +421,86 @@ fn a_widget_on_a_node_is_hit_as_the_widget_above_its_own_node() {
         Some(Vec3::new(7.0, 1.0, 0.0)),
         "the widget's hit is in cells; its node's is normalized"
     );
+}
+
+#[derive(Resource, Default)]
+struct Clicks(Vec<Entity>);
+
+fn count_clicks(app: &mut App, entity: Entity) {
+    app.init_resource::<Clicks>();
+    app.world_mut()
+        .entity_mut(entity)
+        .observe(|click: On<PointerClick>, mut log: ResMut<Clicks>| log.0.push(click.entity));
+}
+
+/// A press, a frame with no input, then the release: the timing a person
+/// makes, where the capture has reached bevy's hover map before the release.
+fn slow_click(app: &mut App, x: u16, y: u16) {
+    send_press_at(app, x, y);
+    app.update();
+    release_at(app, x, y);
+}
+
+#[test]
+fn a_slow_click_through_a_label_clicks_the_widget_and_releases_it() {
+    let mut app = app();
+    let (widget, _) = labelled_widget(&mut app);
+    count_clicks(&mut app, widget);
+    settle(&mut app);
+
+    slow_click(&mut app, 2, 0);
+
+    assert_eq!(app.world().resource::<Clicks>().0, [widget]);
+    assert!(!app.world().entity(widget).contains::<Pressed>());
+}
+
+#[test]
+fn a_slow_click_on_a_node_inside_a_frame_that_is_no_pick_still_clicks_the_node() {
+    let mut app = app();
+    let frame = app
+        .world_mut()
+        .spawn((
+            full_screen(),
+            UiWidget::new(Paragraph::new("")),
+            UiArea::Fill,
+        ))
+        .id();
+    let node = app
+        .world_mut()
+        .spawn((
+            Node {
+                width: Val::Px(8.0),
+                height: Val::Px(1.0),
+                ..Node::default()
+            },
+            ChildOf(frame),
+        ))
+        .id();
+    count_clicks(&mut app, node);
+    settle(&mut app);
+
+    send_press_at(&mut app, 2, 0);
+    app.update();
+    assert!(
+        !app.world().entity(frame).contains::<Pressed>(),
+        "the frame takes no press made inside it"
+    );
+    release_at(&mut app, 2, 0);
+
+    assert_eq!(app.world().resource::<Clicks>().0, [node]);
+}
+
+#[test]
+fn losing_focus_ends_a_press_made_through_a_label() {
+    let mut app = app();
+    let (widget, _) = labelled_widget(&mut app);
+    settle(&mut app);
+    send_press_at(&mut app, 2, 0);
+    app.update();
+    assert!(app.world().entity(widget).contains::<Pressed>());
+
+    send_focus(&mut app, false);
+    app.update();
+
+    assert!(!app.world().entity(widget).contains::<Pressed>());
 }
