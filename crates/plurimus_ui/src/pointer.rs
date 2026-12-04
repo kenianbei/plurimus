@@ -3,15 +3,16 @@
 //! events into a widget gesture. The pointer itself is bevy's, fed by
 //! `PointerInputPlugin` from the window events the terminal backend writes.
 //!
-//! Widgets are hit by screen rect, one `PointerHits` per terminal camera at
-//! an order just above `bevy_ui`'s nodes on that camera, so a widget stands
-//! over a node and `Pickable::should_block_lower` hides what is beneath.
-//! Outside every open overlay the one hit is the [`ModalBarrier`], above
-//! everything, so a press or a tick there dismisses and reaches nothing.
+//! Widgets are hit by screen rect, one `PointerHits` per terminal camera on
+//! the layer `bevy_ui` reports that camera's nodes at, each hit as deep as
+//! its place in the stack, so bevy ranks widgets and nodes as one order and
+//! `Pickable::should_block_lower` hides what is beneath either. Outside
+//! every open overlay the one hit is the [`ModalBarrier`], above everything,
+//! so a press or a tick there dismisses and reaches nothing.
 
 use bevy_camera::Camera;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageCursor, MessageMutator};
+use bevy_ecs::message::MessageCursor;
 use bevy_ecs::prelude::{
     ChildOf, Commands, Component, Has, Local, MessageReader, MessageWriter, Messages, On, Query,
     Res, ResMut, Resource, With, Without,
@@ -33,14 +34,19 @@ use plurimus_core::{
     CellSize, ComputedUiCamera, DefaultCamera, ResolvedViewport, TerminalCamera, UiStackIndex,
 };
 
+use crate::hits::stack_depth;
 use crate::interaction::{
     ComputedDisabled, ComputedWidgetArea, Hovered, PressFocusDisabled, Pressed, z_order_key,
 };
 use crate::modal::{DismissCause, ModalGuard, ModalOpen, ModalityToggle};
 
-/// Widgets stand this far above `bevy_ui`'s nodes on the same camera, which
-/// sit at `camera.order + 0.5`.
-const WIDGET_LAYER: f32 = 0.75;
+/// Where `bevy_ui` reports a camera's nodes, above `camera.order`, and so
+/// where its widgets are reported too.
+const STACK_LAYER: f32 = 0.5;
+
+/// An opener picked in the barrier's place stands this far above
+/// `camera.order`, over every node, as the barrier would.
+const OPENER_LAYER: f32 = 0.75;
 
 /// The one entity picked outside every open overlay: a press on it
 /// dismisses them, and nothing beneath it is reached. It refuses focus as
@@ -199,7 +205,9 @@ impl Picking<'_, '_> {
             let order = self
                 .cameras
                 .get(camera)
-                .map_or(WIDGET_LAYER, |(_, settings, _)| layer(settings.order));
+                .map_or(OPENER_LAYER, |(_, settings, _)| {
+                    settings.order as f32 + OPENER_LAYER
+                });
             (entity, camera, order)
         } else {
             (
@@ -219,14 +227,17 @@ impl Picking<'_, '_> {
         let mut picks: Vec<_> = self
             .targets
             .iter()
-            .filter(|(_, area, target, ..)| target.0 == Some(camera) && area.0.contains(at))
+            .filter(|(entity, area, target, _)| {
+                target.0 == Some(camera) && area.0.contains(at) && self.modal.admits(at, *entity)
+            })
             .map(|(entity, area, _, index)| (z_order_key(entity, *index, area.0), entity))
             .collect();
+        // Written topmost first: widgets not stacked yet share a depth, and
+        // bevy's sort keeps this order among them.
         picks.sort_unstable_by_key(|(key, _)| core::cmp::Reverse(*key));
         picks
             .into_iter()
-            .enumerate()
-            .map(|(depth, (_, entity))| (entity, hit(camera, depth as f32, at)))
+            .map(|((index, ..), entity)| (entity, hit(camera, stack_depth(index), at)))
             .collect()
     }
 }
@@ -258,26 +269,7 @@ pub(crate) fn pick_widgets(picking: Picking, mut hits: MessageWriter<PointerHits
     }
 }
 
-/// Inside an open overlay, drops every backend's picks outside its subtree -
-/// `bevy_ui`'s nodes and the window as much as this crate's widgets - so what
-/// stacks above the overlay without belonging to it is covered too.
-pub(crate) fn confine_hits(
-    pointers: Query<&PointerLocation, With<PointerId>>,
-    cell: Res<CellSize>,
-    modal: ModalGuard,
-    mut hits: MessageMutator<PointerHits>,
-) {
-    let at = mouse_cell(&pointers, *cell);
-    for pointer_hits in hits.read() {
-        if let Some(at) = at {
-            pointer_hits
-                .picks
-                .retain(|(entity, _)| modal.admits(at, *entity));
-        }
-    }
-}
-
-fn mouse_cell(
+pub(crate) fn mouse_cell(
     pointers: &Query<&PointerLocation, With<PointerId>>,
     cell: CellSize,
 ) -> Option<Position> {
@@ -293,7 +285,7 @@ fn hit(camera: Entity, depth: f32, at: Position) -> HitData {
 }
 
 fn layer(order: isize) -> f32 {
-    order as f32 + WIDGET_LAYER
+    order as f32 + STACK_LAYER
 }
 
 /// The widgets `bevy_ui_widgets` observes: they press, release and click
@@ -308,17 +300,36 @@ type Uncaptured = (
     Without<Tab>,
 );
 
+/// The widget a press on `hit` is a press on: the first one at or above it,
+/// so a node drawn over a widget does not take its press and a widget nested
+/// in another keeps its own.
+#[derive(SystemParam)]
+pub(crate) struct PressedWidget<'w, 's> {
+    areas: Query<'w, 's, (), With<ComputedWidgetArea>>,
+    parents: Query<'w, 's, &'static ChildOf>,
+}
+
+impl PressedWidget<'_, '_> {
+    fn of(&self, hit: Entity) -> Option<Entity> {
+        std::iter::once(hit)
+            .chain(self.parents.iter_ancestors(hit))
+            .find(|&entity| self.areas.contains(entity))
+    }
+}
+
 /// A primary press on a widget captures the pointer to it for the gesture,
 /// so a drag past its edge still ends on it, and marks it [`Pressed`]. A
-/// disabled widget blocks what is beneath, since it is a hit, and emits
-/// nothing further whatever the button: its press goes no higher.
+/// press on a node inside a widget is a press on that widget. A disabled
+/// widget blocks what is beneath, since it is a hit, and emits nothing
+/// further whatever the button: its press goes no higher.
 pub(crate) fn capture_press(
     mut press: On<PointerPress>,
     widgets: Query<Has<ComputedDisabled>, (With<ComputedWidgetArea>, Uncaptured)>,
+    pressed: PressedWidget,
     mut capture: ResMut<PointerCaptureMap>,
     mut commands: Commands,
 ) {
-    if press.entity != press.original_event_target() {
+    if pressed.of(press.original_event_target()) != Some(press.entity) {
         return;
     }
     let Ok(disabled) = widgets.get(press.entity) else {
@@ -335,12 +346,15 @@ pub(crate) fn capture_press(
     commands.entity(press.entity).insert(Pressed);
 }
 
+// A release the frame after its press is sent to what the press hit, the
+// capture not having reached bevy's hover map yet, so it is gated as the
+// press is.
 pub(crate) fn release_press(
     release: On<PointerRelease>,
-    widgets: Query<(), With<ComputedWidgetArea>>,
+    pressed: PressedWidget,
     mut commands: Commands,
 ) {
-    if release.entity == release.original_event_target() && widgets.contains(release.entity) {
+    if pressed.of(release.original_event_target()) == Some(release.entity) {
         commands.entity(release.entity).try_remove::<Pressed>();
     }
 }

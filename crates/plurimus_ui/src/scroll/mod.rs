@@ -16,6 +16,7 @@ use bevy_ecs::prelude::{
     Changed, Commands, Component, EntityEvent, MessageReader, Mut, On, Or, Query, Res, With,
     Without,
 };
+use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::DeferredWorld;
 use bevy_picking::pointer::PointerInput;
 use plurimus_core::CellSize;
@@ -23,6 +24,7 @@ use plurimus_core::ratatui_core::layout::{Position, Rect, Size};
 use plurimus_core::{RasterDeferred, UiStackIndex};
 use tui_scrollview::ScrollbarVisibility;
 
+use crate::hits::WheelBlock;
 use crate::interaction::{ComputedDisabled, ComputedWidgetArea, Hovered, ValueChange, z_order_key};
 use crate::modal::{DismissCause, ModalGuard};
 use crate::pointer::{cell_of, scroll_step};
@@ -225,23 +227,30 @@ type WheelTargetQuery<'w, 's> = Query<
     (With<WheelReceptive>, Without<ComputedDisabled>),
 >;
 
-/// The topmost receptive widget at `position` that can move by `step` and
-/// the open modals admit.
-fn wheel_target(
-    targets: &WheelTargetQuery,
-    position: Position,
-    step: (i32, i32),
-    modal: &ModalGuard,
-) -> Option<Entity> {
-    targets
-        .iter()
-        .filter(|(entity, area, _, scroll)| {
-            area.0.contains(position)
-                && consumes(*scroll, area.0, step)
-                && modal.admits(position, *entity)
-        })
-        .max_by_key(|(entity, area, index, _)| z_order_key(*entity, **index, area.0))
-        .map(|(entity, ..)| entity)
+/// What a tick is routed against: the receptive widgets, the open overlays,
+/// and the nodes standing over them under the pointer.
+#[derive(SystemParam)]
+pub(crate) struct WheelRoute<'w, 's> {
+    targets: WheelTargetQuery<'w, 's>,
+    modal: ModalGuard<'w, 's>,
+    block: WheelBlock<'w, 's>,
+}
+
+impl WheelRoute<'_, '_> {
+    /// The topmost receptive widget at `position` that can move by `step`,
+    /// the open modals admit, and no node blocks.
+    fn target(&self, position: Position, step: (i32, i32)) -> Option<Entity> {
+        self.targets
+            .iter()
+            .filter(|(entity, area, index, scroll)| {
+                area.0.contains(position)
+                    && consumes(*scroll, area.0, step)
+                    && self.modal.admits(position, *entity)
+                    && self.block.admits(*entity, **index)
+            })
+            .max_by_key(|(entity, area, index, _)| z_order_key(*entity, **index, area.0))
+            .map(|(entity, ..)| entity)
+    }
 }
 
 // Axis-granular, not direction-granular: a widget scrolled to its bottom
@@ -257,14 +266,13 @@ const fn consumes(scroll: Option<&ScrollArea>, area: Rect, (columns, rows): (i32
 }
 
 /// Every tick of the frame, at its own cell: the topmost receptive widget
-/// that can move by it and the open overlays admit is sent a [`ScrollBy`],
-/// and a tick outside every open overlay dismisses them. A tick moving
-/// neither axis is no tick, and does neither.
+/// that can move by it, the open overlays admit and no node stands over is
+/// sent a [`ScrollBy`], and a tick outside every open overlay dismisses
+/// them. A tick moving neither axis is no tick, and does neither.
 pub(crate) fn route_wheel(
     mut inputs: MessageReader<PointerInput>,
     cell: Res<CellSize>,
-    targets: WheelTargetQuery,
-    modal: ModalGuard,
+    route: WheelRoute,
     mut commands: Commands,
 ) {
     for input in inputs.read() {
@@ -272,11 +280,11 @@ pub(crate) fn route_wheel(
             continue;
         };
         let position = cell_of(input.location.position, *cell);
-        if modal.dismisses(position) {
-            modal.dismiss_all(DismissCause::Wheel, &mut commands);
+        if route.modal.dismisses(position) {
+            route.modal.dismiss_all(DismissCause::Wheel, &mut commands);
             continue;
         }
-        if let Some(entity) = wheel_target(&targets, position, step, &modal) {
+        if let Some(entity) = route.target(position, step) {
             commands.trigger(ScrollBy { entity, step });
         }
     }

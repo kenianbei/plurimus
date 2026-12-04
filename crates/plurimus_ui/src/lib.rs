@@ -25,6 +25,7 @@
 
 mod cursor;
 mod focus;
+mod hits;
 mod interaction;
 mod keys;
 mod modal;
@@ -165,6 +166,7 @@ impl Plugin for UiPlugin {
         add_upstream_widgets(app);
         app.init_resource::<UiTheme>();
         app.init_resource::<pointer::DeferredCancel>();
+        app.init_resource::<hits::NodeBlockers>();
         add_schedule(app);
         app.add_observer(pointer::capture_press);
         app.add_observer(pointer::release_press);
@@ -229,8 +231,10 @@ fn add_schedule(app: &mut App) {
                 .in_set(UiSystems::Areas),
             interaction::propagate_disabled.in_set(UiSystems::Areas),
             scroll::settle_scroll_offsets.in_set(UiSystems::Settle),
-            pointer::pick_widgets.in_set(PickingSystems::Backend),
-            pointer::confine_hits
+            // The widget backend runs after the pass that ranks every other
+            // backend's hits, so that pass reads none of its own.
+            (hits::confine_hits, pointer::pick_widgets)
+                .chain()
                 .after(PickingSystems::Backend)
                 .before(PickingSystems::Hover),
             // After picking's input, before the hover pass releases the
