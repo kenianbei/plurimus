@@ -515,26 +515,27 @@ A `Popover` is placed against its anchor's resolved area every frame, so it
 follows a moving anchor without being told, and a press or a click inside it
 goes no higher than it: drawn apart from what it is a child of, it is no part of
 that entity, so a menu parented to its button never presses or activates the
-button. Two fields say what following means: `cell` narrows the anchor to one
-cell of its content - mapped through the anchor's own `ScrollOffset` by
-`plurimus_ui`'s `screen_cell`, so an editor names its caret once, in the
-component it already publishes it in - and `camera` names the camera the popover
-draws on and is bounded by when that should not be its anchor's. They compose
-because the anchor's rect resolves in screen space before any camera is
-consulted, and each is one input to the same placement rather than a path of its
-own: the side, the mirror when it will not fit, the alignment and the clamp are
-the code that was already there, applied to a one-cell rect or against a
-different viewport. Both say "nowhere" the same way, with `Rect::ZERO`, for a
-cell scrolled out of its anchor's window, an anchor drawing nothing, and a
-camera with no viewport this frame alike, because attaching to something
-invisible is what a popover has no answer for. `camera` is a field rather than a
-user-set `Propagate<UiCamera>` because placement writes that propagation itself,
-to reach the popover's children, and so could not tell an app's from its own;
-the anchor still gates adoption, so a popover with no anchor to be placed
-against takes no camera either. Every side attaches to an outer edge, which is
-why `PopoverSide` has four variants and not five: a box drawn _inside_ its
-anchor has no side to mirror and no edge to align to, and is a child holding a
-`UiArea::Fixed` placed through `local_area`.
+button. Two fields say what following means: `cells` narrows the anchor to a
+rect of its content - a caret's cell, a wide glyph's two, a word - mapped
+through the anchor's own `ScrollOffset` and cut to the window it shows, so an
+editor names its caret once, in the component it already publishes it in, and a
+span half scrolled away attaches to the half still drawn - and `camera` names
+the camera the popover draws on and is bounded by when that should not be its
+anchor's. They compose because the anchor's rect resolves in screen space before
+any camera is consulted, and each is one input to the same placement rather than
+a path of its own: the side, the mirror when it will not fit, the alignment and
+the clamp are the code that was already there, applied to a narrower rect or
+against a different viewport. Both say "nowhere" the same way, with
+`Rect::ZERO`, for content scrolled wholly out of its anchor's window, an anchor
+drawing nothing, and a camera with no viewport this frame alike, because
+attaching to something invisible is what a popover has no answer for. `camera`
+is a field rather than a user-set `Propagate<UiCamera>` because placement writes
+that propagation itself, to reach the popover's children, and so could not tell
+an app's from its own; the anchor still gates adoption, so a popover with no
+anchor to be placed against takes no camera either. Every side attaches to an
+outer edge, which is why `PopoverSide` has four variants and not five: a box
+drawn _inside_ its anchor has no side to mirror and no edge to align to, and is
+a child holding a `UiArea::Fixed` placed through `local_area`.
 
 A `TabBar` is a marker requiring upstream's `TabList`, whose `Tab` children are
 the tab stops: one rests on a roving `TabIndex`, the arrows along the bar move
