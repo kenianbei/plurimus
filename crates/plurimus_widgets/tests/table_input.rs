@@ -436,10 +436,10 @@ fn a_held_key_repeats_movement_but_not_selection() {
     );
 }
 
-// A scrolled table lays its columns out against its content width, so a
-// click has to reach content space on both axes rather than on y alone.
+// A table's content is as wide as its area, so it never scrolls sideways: an
+// offset written past that settles back before the click resolves against it.
 #[test]
-fn a_horizontally_scrolled_header_click_reports_the_column_under_the_content() {
+fn a_sideways_offset_settles_before_a_header_click_resolves() {
     let (mut app, table, _) = app(TableSelection::Row);
     app.world_mut().entity_mut(table).insert((
         ScrollArea::new(Size::new(40, 6)),
@@ -450,8 +450,13 @@ fn a_horizontally_scrolled_header_click_reports_the_column_under_the_content() {
     click(&mut app, 2, 0);
 
     assert_eq!(
+        app.world().get::<ScrollOffset>(table).unwrap().0.x,
+        0,
+        "the row sync narrows the content to the area"
+    );
+    assert_eq!(
         app.world().resource::<HeaderClicks>().0.last(),
-        Some(&1),
-        "six columns scrolled off puts the second column under screen x=2"
+        Some(&0),
+        "so screen x=2 is the first column, as drawn"
     );
 }

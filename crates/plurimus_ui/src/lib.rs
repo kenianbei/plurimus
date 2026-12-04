@@ -16,8 +16,8 @@
 //! so its drag and release reach it wherever the pointer goes, and
 //! [`click_cell`] is how a widget tells a click that ended on it from one
 //! that did not. The [`UiSystems`] phases run in a fixed order each frame so
-//! areas exist before the backend hit-tests them and hit-testing is done
-//! before the wheel routes.
+//! areas exist and scroll offsets are settled against them before the
+//! backend hit-tests them, and hit-testing is done before the wheel routes.
 //!
 //! [`UiTheme`] is the other half of that contract: a widget library resolves
 //! its look from the app's theme rather than owning one, so widgets from
@@ -102,6 +102,16 @@ pub enum UiSystems {
     /// Navigation maps rebuild and wheel input routes; after
     /// [`PickingSystems::Hover`], so the frame's pointer events have run.
     Route,
+    // Declared last though it runs second, so the earlier variants keep
+    // their discriminants.
+    /// Every [`ScrollOffset`] that moved, or whose area or content changed,
+    /// is clamped back inside it, and a reveal held while its area was empty
+    /// lands; after
+    /// [`Areas`](Self::Areas), before [`PickingSystems::Backend`], so the
+    /// frame's pointer events address what is drawn. A widget library that
+    /// places areas or sizes content after `Areas` orders that work before
+    /// this.
+    Settle,
 }
 
 /// Rasterizes widget entities into terminal camera buffers and drives
@@ -187,6 +197,9 @@ fn add_schedule(app: &mut App) {
             UiSystems::Areas
                 .after(CameraSystems::ResolveViewports)
                 .before(PickingSystems::Backend),
+            UiSystems::Settle
+                .after(UiSystems::Areas)
+                .before(PickingSystems::Backend),
             UiSystems::Route.after(PickingSystems::Hover),
         ),
     );
@@ -206,6 +219,7 @@ fn add_schedule(app: &mut App) {
                 .chain()
                 .in_set(UiSystems::Areas),
             interaction::propagate_disabled.in_set(UiSystems::Areas),
+            scroll::settle_scroll_offsets.in_set(UiSystems::Settle),
             pointer::pick_widgets.in_set(PickingSystems::Backend),
             pointer::confine_hits
                 .after(PickingSystems::Backend)

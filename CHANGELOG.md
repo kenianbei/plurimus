@@ -19,6 +19,22 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The README opens on a 2d/3d pair**: the `pong` recording beside a recording
   of the fox.
 
+### Fixed
+
+- **A scrolled widget's offset stays inside what it scrolls.** When an area grew
+  or a list lost rows, the offset kept a value past the new end. The drawing
+  clamped, but the pointer did not, so a click landed on a different row from
+  the one drawn under it. A new `UiSystems::Settle` phase, after
+  `UiSystems::Areas` and before picking, now clamps every `ScrollOffset` whose
+  area, content or own value changed, emitting `ValueChange<Position>` as any
+  scroll does. An offset an app writes past the end lands on the end. A position
+  the wheel left survives a resize that still fits it.
+- **A cursor moved while a list or table is hidden is revealed when it is
+  shown.** A `ScrollIntoView` against an empty area used to store an offset one
+  row and one column past its target. It now waits and lands once the area has
+  room, for an app's own scroll areas too. `WidgetSystems::Layout` now runs
+  before `UiSystems::Settle`.
+
 ## [0.10.1] - 2026-11-10
 
 ### Added

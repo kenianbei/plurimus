@@ -21,6 +21,9 @@ const WIDTHS: [Constraint; 3] = [
     Constraint::Length(4),
 ];
 const BODY: usize = 3;
+// The header, the body and the footer are five lines, so through three of
+// them the table scrolls two.
+const SCROLLED: Rect = Rect::new(0, 0, 20, 3);
 
 struct Rows {
     header: Entity,
@@ -184,6 +187,7 @@ fn the_cursor_gutter_moves_the_cells_it_pushes() {
 fn a_scrolled_cell_moves_with_the_offset_and_clips_at_the_edge() {
     let (mut app, table, rows) = app();
     app.world_mut().entity_mut(table).insert((
+        UiArea::Fixed(SCROLLED),
         ScrollArea::new(Size::new(AREA.width, AREA.height)),
         ScrollOffset(Position::new(0, 2)),
     ));
@@ -194,7 +198,7 @@ fn a_scrolled_cell_moves_with_the_offset_and_clips_at_the_edge() {
 
     assert_eq!(
         scrolled.y,
-        AREA.y + u16::try_from(BODY).unwrap() - 2,
+        SCROLLED.y + u16::try_from(BODY).unwrap() - 2,
         "two lines of scroll move the row two lines up"
     );
     assert_eq!(

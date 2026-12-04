@@ -289,38 +289,38 @@ Interaction over anything with an area. `UiPlugin` computes
 reports the widgets under the pointer, per terminal camera, as one `PointerHits`
 ordered just above bevy_ui's nodes on that camera and sorted by z-order, so
 bevy's hover map, pointer capture, pointer events and click counts are the
-pointer vocabulary a widget observes, around two ordered phases of this crate's
-own - `Areas`, before `PickingSystems::Backend`, and `Route`, after
-`PickingSystems::Hover`. The pointer is bevy's own: `UiPlugin` installs
-`bevy_picking`'s `PointerInputPlugin`, mouse on and touch off, which raises the
-mouse pointer from the window events `plurimus_term`'s sink writes, and orders
-the terminal's input ahead of its reading so a pump never lags it a frame; a
-cell is a pointer at its centre in `CellSize` pixels, and the batch a press ends
-is the sink's rule, so what follows a press lands a frame later against the
-state the press left. A primary press on a widget captures the pointer to it
-through `PointerCaptureMap`, so its drag and release reach it wherever the
-pointer goes, and marks it `Pressed` - all but the widgets `bevy_ui_widgets`'
-own observers drive, which `UiPlugin` installs (every fontless plugin, and the
-`UiScale` three of them read): a `Button`, `Checkbox`, `RadioButton`, `Tab` or
-`MenuItem` presses, releases and clicks by bevy's hover map, as a node does, so
-a release off one lands off it. `click_cell` is how a widget tells a click that
-ended on it from one that did not, and `pointer_cell` reads the cell under any
-pointer event, both from the event's live position rather than its hit, which
-under capture is the press's. What a press may do is a two-marker vocabulary
-beside bevy's `Pickable`: an `InteractionDisabled` widget is inert rather than
-invisible - it is still a hit, so it blocks what is beneath, but no gesture
-starts on it and its press goes no higher - while wheel ticks still fall through
-it, consuming being the wheel router's own opt-in; `Pickable::IGNORE` is
-transparency, the widget keeping its area for nothing the pointer does; and
-`PressFocusDisabled` suppresses only the focus a press would move, so a toolbar
-control is tab-reachable without a click on it taking the keyboard. Disabled
-reaches a widget's descendants as hidden does, through `ComputedDisabled`,
-resolved in `Areas` and read on every input path and by the stylists alike, so a
-disabled container is inert inside rather than merely drawn so; the same pass
-writes `InteractionDisabled` onto what it reaches, since upstream's observers
-read the entity's own flag alone, and takes back only what it wrote. Focus
-otherwise follows a press to the first `TabIndex` carrier at or above what it
-lands on - a part of a widget focuses the widget - stopping at
+pointer vocabulary a widget observes, around three ordered phases of this
+crate's own - `Areas` and then `Settle`, before `PickingSystems::Backend`, and
+`Route`, after `PickingSystems::Hover`. The pointer is bevy's own: `UiPlugin`
+installs `bevy_picking`'s `PointerInputPlugin`, mouse on and touch off, which
+raises the mouse pointer from the window events `plurimus_term`'s sink writes,
+and orders the terminal's input ahead of its reading so a pump never lags it a
+frame; a cell is a pointer at its centre in `CellSize` pixels, and the batch a
+press ends is the sink's rule, so what follows a press lands a frame later
+against the state the press left. A primary press on a widget captures the
+pointer to it through `PointerCaptureMap`, so its drag and release reach it
+wherever the pointer goes, and marks it `Pressed` - all but the widgets
+`bevy_ui_widgets`' own observers drive, which `UiPlugin` installs (every
+fontless plugin, and the `UiScale` three of them read): a `Button`, `Checkbox`,
+`RadioButton`, `Tab` or `MenuItem` presses, releases and clicks by bevy's hover
+map, as a node does, so a release off one lands off it. `click_cell` is how a
+widget tells a click that ended on it from one that did not, and `pointer_cell`
+reads the cell under any pointer event, both from the event's live position
+rather than its hit, which under capture is the press's. What a press may do is
+a two-marker vocabulary beside bevy's `Pickable`: an `InteractionDisabled`
+widget is inert rather than invisible - it is still a hit, so it blocks what is
+beneath, but no gesture starts on it and its press goes no higher - while wheel
+ticks still fall through it, consuming being the wheel router's own opt-in;
+`Pickable::IGNORE` is transparency, the widget keeping its area for nothing the
+pointer does; and `PressFocusDisabled` suppresses only the focus a press would
+move, so a toolbar control is tab-reachable without a click on it taking the
+keyboard. Disabled reaches a widget's descendants as hidden does, through
+`ComputedDisabled`, resolved in `Areas` and read on every input path and by the
+stylists alike, so a disabled container is inert inside rather than merely drawn
+so; the same pass writes `InteractionDisabled` onto what it reaches, since
+upstream's observers read the entity's own flag alone, and takes back only what
+it wrote. Focus otherwise follows a press to the first `TabIndex` carrier at or
+above what it lands on - a part of a widget focuses the widget - stopping at
 `PressFocusDisabled`, whose promise covers what is inside it but an upstream
 `Checkbox`, whose own press handler focuses it and is ordered after nothing, and
 at an open overlay's root, whose opener lies outside it; a walk that finds none,
@@ -344,62 +344,68 @@ sequence - after `bevy_input`'s own update and between `Areas` and
 `PickingSystems::Hover` - so a focused-input observer reads this frame's areas
 and settled key state rather than whatever the schedule happened to resolve;
 work that must see what one did is ordered after the dispatch, which is what
-`plurimus_widgets` does with `WidgetSystems::Layout`, itself before the backend
-so the rows and items it places are hit-tested in the frame they move. It also
-builds the directional navigation map from the widget areas of every
-non-negative `TabIndex`, so a roving strip is one arrow target, as it is one Tab
-stop - all but upstream's text field, a node whose area is there only to place
-its caret, nodes taking no part in arrow navigation - and provides scrolling
-(`ScrollArea`, `ScrollOffset`, `ScrollIntoView`) with cached extraction of
-scrolled content, plus the generic modal-overlay primitives (`ModalOpen`,
-`ModalDismiss`) an app builds its own overlays from. What "inside a modal" means
-is the overlay's own rect, for the pointer and the wheel alike: a position an
-open overlay covers admits that overlay's subtree and nothing else, whichever
-backend picked it - this crate filters every backend's hits, bevy_ui's nodes and
-the window included, before bevy builds its hover map - so an overlay confines
-input rather than depending on every child of it being marked, and outside every
-open overlay the one thing picked is a barrier entity above everything, whose
-press dismisses them and beneath which nothing is reached - nodes included,
-since the barrier blocks bevy_ui's picks as a widget does. A press on a
-`ModalityToggle` is where geometry cannot answer, since an opener sits outside
-the overlay it closes: an enabled toggle is picked in the barrier's place and
-dismisses only the overlays it does not own, those rooted beneath it, so an
-opener closes its own overlay by toggling it and switches away from a
-neighbour's. Taking the union of the overlays covering a position is what admits
-a submenu inside its parent without ordering modal roots against each other.
-Every scroll converges on one event: a wheel tick, routed by this crate from the
-frame's `PointerInput` at its own cell, arbitrated by z-order among the
-`WheelReceptive` widgets under it that an open overlay admits and that can still
-use that axis - a `ScrollArea` measured against its content at the tick, any
-other receptive widget taken at its word - with a tick outside every open
-overlay dismissing them instead, becomes a `ScrollBy`, which whoever stores the
-scroll consumes - this crate's `ScrollOffset`, a bevy_ui node's own position, a
-text editor's engine viewport - each clamping the step against its own extent;
-an app's own key handler sends the same event. `WheelReceptive` requires
-`Hovered`, which is what makes a widget a pick, so a tick over it never also
-reaches a node it is drawn over. The `(KeyBinding, Action)` bindings components
-share `first_bound`, the scan this crate owns so a widget family written
-elsewhere states "first match wins" by calling it rather than by copying it -
-the table's and the two text widgets', the widgets upstream has no counterpart
-for, and a list's one copy key. The table consumes a motion key only when it
-changes something, so an arrow pressed at an edge falls through to directional
-navigation, which ignores repeats so that a held key stops there instead;
-upstream's slider, list and tab bar consume every key they bind. A `KeyBinding`
-is a `Key` and the `KeyModifiers` it must be pressed under, and
-`KeyBinding::matches` is the one rule: every modifier but shift exactly, and
-shift exactly for a named key but only when asked for on a character, since a
-shifted symbol carries the bit on some terminals and not others. The modifiers
-it is checked against are polled through `plurimus_term`'s `HeldModifiers`,
-bevy's `KeyboardInput` carrying none of its own. `content_cell` is where a
-pointer cell becomes a content cell for any of it, clamping into the area so a
-captured drag past an edge keeps addressing the nearest one; `screen_cell` is
-the way back, refusing rather than clamping, and it is what places the focused
-widget's `WidgetCursor` on the terminal - a cursor whose cell is `None` names
-none, which is how a widget with nowhere to put its caret says so without
-discarding the shape an app gave it. Both take the scroll offset as the
-`ScrollOffset` a widget may or may not carry, because a widget carrying none is
-scrolled to the origin and that is the crate's rule to state rather than every
-caller's to know; scroll state kept anywhere else is put in one to ask.
+`plurimus_widgets` does with `WidgetSystems::Layout`, itself before
+`UiSystems::Settle` and so before the backend, so the rows and items it places
+are hit-tested in the frame they move. It also builds the directional navigation
+map from the widget areas of every non-negative `TabIndex`, so a roving strip is
+one arrow target, as it is one Tab stop - all but upstream's text field, a node
+whose area is there only to place its caret, nodes taking no part in arrow
+navigation - and provides scrolling (`ScrollArea`, `ScrollOffset`,
+`ScrollIntoView`) with cached extraction of scrolled content, plus the generic
+modal-overlay primitives (`ModalOpen`, `ModalDismiss`) an app builds its own
+overlays from. What "inside a modal" means is the overlay's own rect, for the
+pointer and the wheel alike: a position an open overlay covers admits that
+overlay's subtree and nothing else, whichever backend picked it - this crate
+filters every backend's hits, bevy_ui's nodes and the window included, before
+bevy builds its hover map - so an overlay confines input rather than depending
+on every child of it being marked, and outside every open overlay the one thing
+picked is a barrier entity above everything, whose press dismisses them and
+beneath which nothing is reached - nodes included, since the barrier blocks
+bevy_ui's picks as a widget does. A press on a `ModalityToggle` is where
+geometry cannot answer, since an opener sits outside the overlay it closes: an
+enabled toggle is picked in the barrier's place and dismisses only the overlays
+it does not own, those rooted beneath it, so an opener closes its own overlay by
+toggling it and switches away from a neighbour's. Taking the union of the
+overlays covering a position is what admits a submenu inside its parent without
+ordering modal roots against each other. Every scroll converges on one event: a
+wheel tick, routed by this crate from the frame's `PointerInput` at its own
+cell, arbitrated by z-order among the `WheelReceptive` widgets under it that an
+open overlay admits and that can still use that axis - a `ScrollArea` measured
+against its content at the tick, any other receptive widget taken at its word -
+with a tick outside every open overlay dismissing them instead, becomes a
+`ScrollBy`, which whoever stores the scroll consumes - this crate's
+`ScrollOffset`, a bevy_ui node's own position, a text editor's engine viewport -
+each clamping the step against its own extent; an app's own key handler sends
+the same event. A `ScrollOffset` stays inside its extent whoever moves it, or
+the area or the content beneath it: `UiSystems::Settle` clamps it after areas
+resolve and widget layout has placed rows and sized content, before the frame's
+pointer events, so a click addresses the row drawn under it; and a
+`ScrollIntoView` against an empty viewport - a hidden list, one not laid out
+yet - waits there and lands once the area has room, unless a later reveal lands
+first. `WheelReceptive` requires `Hovered`, which is what makes a widget a pick,
+so a tick over it never also reaches a node it is drawn over. The
+`(KeyBinding, Action)` bindings components share `first_bound`, the scan this
+crate owns so a widget family written elsewhere states "first match wins" by
+calling it rather than by copying it - the table's and the two text widgets',
+the widgets upstream has no counterpart for, and a list's one copy key. The
+table consumes a motion key only when it changes something, so an arrow pressed
+at an edge falls through to directional navigation, which ignores repeats so
+that a held key stops there instead; upstream's slider, list and tab bar consume
+every key they bind. A `KeyBinding` is a `Key` and the `KeyModifiers` it must be
+pressed under, and `KeyBinding::matches` is the one rule: every modifier but
+shift exactly, and shift exactly for a named key but only when asked for on a
+character, since a shifted symbol carries the bit on some terminals and not
+others. The modifiers it is checked against are polled through `plurimus_term`'s
+`HeldModifiers`, bevy's `KeyboardInput` carrying none of its own. `content_cell`
+is where a pointer cell becomes a content cell for any of it, clamping into the
+area so a captured drag past an edge keeps addressing the nearest one;
+`screen_cell` is the way back, refusing rather than clamping, and it is what
+places the focused widget's `WidgetCursor` on the terminal - a cursor whose cell
+is `None` names none, which is how a widget with nowhere to put its caret says
+so without discarding the shape an app gave it. Both take the scroll offset as
+the `ScrollOffset` a widget may or may not carry, because a widget carrying none
+is scrolled to the origin and that is the crate's rule to state rather than
+every caller's to know; scroll state kept anywhere else is put in one to ask.
 
 The interaction vocabulary itself is bevy's: `Hovered` is `bevy_picking`'s,
 `Pressed`, `Checked`, `Selected` and `InteractionDisabled` are `bevy_ui`'s, and
