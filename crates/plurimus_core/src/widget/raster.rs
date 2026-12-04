@@ -13,7 +13,6 @@
 use std::sync::Arc;
 
 use bevy_ecs::prelude::{Commands, Component, Entity, Query, Res, Without};
-use bevy_ecs::schedule::SystemSet;
 use bevy_extract::{Extract, MainEntity, TemporaryEntity};
 
 use super::placement::{ComputedUiCamera, Hidden, UiArea, UiStackIndex, resolve_area};
@@ -26,12 +25,6 @@ use crate::camera::{CameraBuffer, DefaultCamera, camera_buffer_mut};
 /// [`ExtractedWidget`] so the widget still renders in order with the rest.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct RasterDeferred;
-
-/// The widget rasterizer's set within
-/// [`RasterizeSystems::Ui`](crate::RasterizeSystems::Ui); pipelines that
-/// draw beneath widgets order themselves before it.
-#[derive(SystemSet, Debug, Clone, Copy, Hash, PartialEq, Eq)]
-pub struct WidgetRasterize;
 
 /// Render-world copy of a widget entity, living for one frame's
 /// [`TerminalRender`](crate::TerminalRender).
