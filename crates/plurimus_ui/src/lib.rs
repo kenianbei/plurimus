@@ -50,7 +50,7 @@ pub use interaction::{
     PressFocusDisabled, Pressed, Selectable, Selected,
 };
 pub use keys::{KeyBinding, first_bound};
-pub use modal::{ModalDismiss, ModalOpen, ModalityToggle};
+pub use modal::{DismissCause, ModalDismiss, ModalOpen, ModalityToggle};
 pub use overflow::TextOverflow;
 pub use plurimus_core::{Hidden, Propagate, TerminalWidget, UiArea, UiCamera, UiOrder, UiWidget};
 pub use pointer::{click_cell, pointer_cell};

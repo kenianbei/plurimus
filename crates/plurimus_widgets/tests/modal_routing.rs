@@ -19,14 +19,17 @@ use plurimus_test::{click, scroll_at, write_press_at, write_release_at, write_sc
 use plurimus_ui::bevy_input_focus::InputFocus;
 use plurimus_ui::bevy_picking::events::PointerPress;
 use plurimus_ui::{
-    ComputedWidgetArea, Hovered, ModalDismiss, ModalOpen, ModalityToggle, ScrollArea, ScrollOffset,
-    UiArea,
+    ComputedWidgetArea, DismissCause, Hovered, ModalDismiss, ModalOpen, ModalityToggle, ScrollArea,
+    ScrollOffset, UiArea,
 };
 use plurimus_widgets::WidgetsPlugin;
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
 
 #[derive(Resource, Default)]
 struct Presses(Vec<Entity>);
+
+#[derive(Resource, Default)]
+struct Dismissals(Vec<DismissCause>);
 
 /// Shows the overlay beneath it on a press, or hides it if it is shown.
 #[derive(Component)]
@@ -43,9 +46,13 @@ fn app() -> App {
         }
     });
     app.add_observer(toggle_on_press);
-    app.add_observer(|dismiss: On<ModalDismiss>, mut commands: Commands| {
-        close(dismiss.entity, &mut commands);
-    });
+    app.init_resource::<Dismissals>();
+    app.add_observer(
+        |dismiss: On<ModalDismiss>, mut log: ResMut<Dismissals>, mut commands: Commands| {
+            log.0.push(dismiss.cause);
+            close(dismiss.entity, &mut commands);
+        },
+    );
     app.world_mut().spawn(TerminalCamera::default());
     app
 }
@@ -330,6 +337,10 @@ fn a_press_on_another_menus_button_switches_to_it() {
 
     assert!(!is_open(&app, near), "the first overlay closed");
     assert!(is_open(&app, far), "and the second opened");
+    assert_eq!(
+        app.world().resource::<Dismissals>().0,
+        [DismissCause::Toggle]
+    );
     assert_eq!(focused(&app), Some(button_of(&app, far)));
 }
 

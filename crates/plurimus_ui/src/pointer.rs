@@ -36,7 +36,7 @@ use plurimus_core::{
 use crate::interaction::{
     ComputedDisabled, ComputedWidgetArea, Hovered, PressFocusDisabled, Pressed, z_order_key,
 };
-use crate::modal::{ModalGuard, ModalOpen, ModalityToggle};
+use crate::modal::{DismissCause, ModalGuard, ModalOpen, ModalityToggle};
 
 /// Widgets stand this far above `bevy_ui`'s nodes on the same camera, which
 /// sit at `camera.order + 0.5`.
@@ -417,7 +417,7 @@ fn dismiss_on_barrier_press(
     mut commands: Commands,
 ) {
     press.propagate(false);
-    modal.dismiss_all(&mut commands);
+    modal.dismiss_all(DismissCause::Press, &mut commands);
 }
 
 /// bevy's own cancel reaches nothing: the hover map is emptied for a
