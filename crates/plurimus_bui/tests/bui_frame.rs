@@ -132,7 +132,7 @@ fn a_node_carrying_a_widget_still_draws_over_its_frame() {
 }
 
 #[test]
-fn framed_nodes_keep_their_stack_order() {
+fn nodes_inside_a_frame_keep_their_stack_order() {
     let mut app = app();
     let root = frame(&mut app, LIFTED);
     let band = app

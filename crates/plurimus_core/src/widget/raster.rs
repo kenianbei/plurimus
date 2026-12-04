@@ -7,8 +7,8 @@
 //! buffer. A widget marked [`RasterDeferred`] opts out of this extraction
 //! because another pipeline owns its drawing - that pipeline spawns its own
 //! [`ExtractedWidget`], which is what keeps a deferred widget in the same
-//! z-order as everything else, and a pipeline drawing what a widget frames
-//! spawns one at the same source and a higher layer, directly after it.
+//! z-order as everything else, and a pipeline drawing over a widget spawns
+//! one at the same order and source and a higher layer, directly after it.
 
 use std::sync::Arc;
 

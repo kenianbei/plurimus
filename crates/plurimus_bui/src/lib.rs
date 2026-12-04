@@ -7,7 +7,7 @@
 //! `Visibility` is propagated here, since `bevy_camera`'s propagation is not
 //! installed.
 //!
-//! Computed nodes rasterize beneath every widget and are picked by
+//! Computed nodes rasterize in the one stack they share with widgets and are picked by
 //! `bevy_picking` through `bevy_ui`'s own backend, on the mouse pointer the
 //! terminal backend reports to `bevy_picking`, so the upstream
 //! `bevy_ui_widgets` run on them unchanged - all but `TextInputPlugin`,
@@ -48,8 +48,7 @@
 //! A tree shared with a windowed build of the same app keeps these to each
 //! target: arrow-key navigation, which `plurimus_ui` builds
 //! from widget areas here and nothing builds for nodes on a window; focus
-//! restored when an upstream dialog closes, which neither target does; and
-//! hover on a node beneath a plurimus widget, which the widget blocks.
+//! restored when an upstream dialog closes, which neither target does.
 
 mod camera;
 mod decorate;

@@ -44,10 +44,6 @@ use crate::modal::{DismissCause, ModalGuard, ModalOpen, ModalityToggle};
 /// where its widgets are reported too.
 const STACK_LAYER: f32 = 0.5;
 
-/// An opener picked in the barrier's place stands this far above
-/// `camera.order`, over every node, as the barrier would.
-const OPENER_LAYER: f32 = 0.75;
-
 /// The one entity picked outside every open overlay: a press on it
 /// dismisses them, and nothing beneath it is reached. It refuses focus as
 /// any `PressFocusDisabled` entity does.
@@ -193,33 +189,22 @@ pub(crate) struct Picking<'w, 's> {
 
 impl Picking<'_, '_> {
     // A disabled opener cannot activate, so exempting it would leave the
-    // overlay open with the press dead.
+    // overlay open with the press dead. An opener is picked on the barrier's
+    // own layer, over every node on every camera.
     fn outside(&self, at: Position) -> Option<PointerHits> {
         let toggle = self
             .toggles
             .iter()
             .filter(|(_, area, ..)| area.0.contains(at))
             .max_by_key(|(entity, area, _, index)| z_order_key(*entity, **index, area.0));
-        let (entity, camera, order) = if let Some((entity, _, camera, _)) = toggle {
-            let camera = camera.0?;
-            let order = self
-                .cameras
-                .get(camera)
-                .map_or(OPENER_LAYER, |(_, settings, _)| {
-                    settings.order as f32 + OPENER_LAYER
-                });
-            (entity, camera, order)
-        } else {
-            (
-                self.barrier.single().ok()?,
-                self.default_camera.0?,
-                f32::INFINITY,
-            )
+        let (entity, camera) = match toggle {
+            Some((entity, _, camera, _)) => (entity, camera.0?),
+            None => (self.barrier.single().ok()?, self.default_camera.0?),
         };
         Some(PointerHits::new(
             PointerId::Mouse,
             vec![(entity, hit(camera, 0.0, at))],
-            order,
+            f32::INFINITY,
         ))
     }
 
