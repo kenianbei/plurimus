@@ -83,6 +83,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   overlay closed on a scroll whose deltas were both zero - one an app had zeroed
   to hold back a touchpad's motion, since a `PointerInput` cannot be dropped -
   as though it were a tick outside them. It now does nothing.
+- **A menu's rows draw above their popup whatever order the popup has.** Rows
+  had a fixed order, one above `UiOrder::OVERLAY`. A popup given a higher order,
+  as an app stacking overlays gives it, covered its own rows, and a press on a
+  row reached the popup instead. Rows now take the popup's order plus one, as a
+  tab bar's tabs take the bar's, so lifting the popup lifts its rows. A row's
+  order belongs to the menu: an order written onto a row directly is replaced
+  the next frame.
 
 ## [0.10.1] - 2026-11-10
 
