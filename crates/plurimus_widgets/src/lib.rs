@@ -47,7 +47,7 @@ pub use button::button;
 pub use checkbox::checkbox;
 pub use listbox::{ListBoxCursor, ListBoxSelectionMarker, ListBoxStripe, list_item, listbox};
 pub use menu::{menu_button, menu_item, menu_popup};
-pub use pane::{Pane, pane};
+pub use pane::{Pane, PaneBorder, pane};
 pub use popover::{Popover, PopoverAlign, PopoverSide};
 pub use radio::{radio, radio_group};
 pub use rows::{ListItemText, ListItemTrailing, Marked};
