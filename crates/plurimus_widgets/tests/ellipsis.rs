@@ -12,7 +12,8 @@ use plurimus_ui::{TextOverflow, UiArea, UiTheme};
 use plurimus_widgets::ratatui_widgets::borders::BorderType;
 use plurimus_widgets::{
     ControlOrientation, ListItemText, ListItemTrailing, TabBarLook, TabList, WidgetsPlugin, button,
-    checkbox, list_item, listbox, pane, tab_bar, tab_item, table, table_header, table_row,
+    button_width, checkbox, list_item, listbox, pane, tab_bar, tab_item, table, table_header,
+    table_row,
 };
 
 const ELLIPSIS: TextOverflow = TextOverflow::Ellipsis("…");
@@ -129,4 +130,39 @@ fn an_unboxed_tab_is_cut_inside_its_padding() {
     app.world_mut()
         .spawn((tab_item("Planning ahead"), ChildOf(bar)));
     assert_eq!(rows(&mut app), [" Plann… "]);
+}
+
+fn button_drawn_at(label: &str, width: u16) -> String {
+    let mut app = app(width, 1, ELLIPSIS);
+    spawn_at(
+        &mut app,
+        Rect::new(0, 0, width, 1),
+        button(label.to_owned()),
+    );
+    rows(&mut app).concat()
+}
+
+fn assert_button_width_is_the_narrowest_whole_rect(label: &str) {
+    let width = button_width(&label.into());
+    let whole = button_drawn_at(label, width);
+    assert!(
+        !whole.contains('…') && whole.trim_end().ends_with(']'),
+        "{label:?} at {width} cells: {whole:?}"
+    );
+    let cut = button_drawn_at(label, width - 1);
+    assert!(
+        cut.contains('…'),
+        "{label:?} at {} cells: {cut:?}",
+        width - 1
+    );
+}
+
+#[test]
+fn a_button_at_its_width_draws_its_whole_label() {
+    assert_button_width_is_the_narrowest_whole_rect("Save");
+}
+
+#[test]
+fn a_button_width_counts_a_wide_glyph_as_two() {
+    assert_button_width_is_the_narrowest_whole_rect("漢字");
 }
