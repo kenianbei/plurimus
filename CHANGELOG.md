@@ -19,6 +19,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The README opens on a 2d/3d pair**: the `pong` recording beside a recording
   of the fox.
 
+### Changed
+
+- **Breaking: `ModalDismiss` says what sent it.** Its new `cause` is a
+  `DismissCause`: `Press` (outside every open overlay), `Wheel` (a tick outside
+  them), `Toggle` (a press on an opener that does not own the overlay) or
+  `Requested` (an app or widget closing its own). An overlay's owner can now
+  stay open on a tick and still close on a press, as a desktop dialog does.
+  `ModalDismiss` is `#[non_exhaustive]`, so a pattern naming its fields needs
+  `..`, and an app sending one builds it with
+  `ModalDismiss::new(entity, DismissCause::Requested)`.
+
 ### Fixed
 
 - **A scrolled widget's offset stays inside what it scrolls.** When an area grew
@@ -42,6 +53,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   caller names the innermost one -
   `add_terminal_systems(CompositeSystems::PostProcess, my_system)` - and passing
   a `TerminalRenderSystems` phase still compiles.
+- **A scroll moving neither axis no longer dismisses open overlays.** Every
+  overlay closed on a scroll whose deltas were both zero - one an app had zeroed
+  to hold back a touchpad's motion, since a `PointerInput` cannot be dropped -
+  as though it were a tick outside them. It now does nothing.
 
 ## [0.10.1] - 2026-11-10
 
