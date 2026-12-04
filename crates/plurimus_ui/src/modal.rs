@@ -7,7 +7,8 @@
 //! pointer inside one is confined to the subtrees of the modals containing
 //! it, so nothing an overlay covers is reachable through it. A press on a
 //! [`ModalityToggle`] entity outside the overlays dismisses only the modals
-//! it does not own, then lands.
+//! it does not own, then lands. Every dismissal carries its
+//! [`DismissCause`], so an owner can close on a press yet survive a tick.
 
 use core::iter;
 
@@ -34,13 +35,37 @@ pub struct ModalOpen;
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct ModalityToggle;
 
-/// A press or wheel tick landed outside every open modal, or a press on a
-/// [`ModalityToggle`] that does not own this one: the modal's owner closes
-/// it (and restores focus) in response.
+/// Asks the owner of an open modal to close it (and restore focus); the
+/// owner decides, by its [`DismissCause`], whether it does.
 #[derive(EntityEvent, Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct ModalDismiss {
     /// The open modal root to dismiss.
     pub entity: Entity,
+    /// What sent the dismissal.
+    pub cause: DismissCause,
+}
+
+impl ModalDismiss {
+    /// A dismissal of the modal rooted at `entity`, sent by `cause`.
+    #[must_use]
+    pub const fn new(entity: Entity, cause: DismissCause) -> Self {
+        Self { entity, cause }
+    }
+}
+
+/// What sent a [`ModalDismiss`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DismissCause {
+    /// A press outside every open modal.
+    Press,
+    /// A wheel tick outside every open modal.
+    Wheel,
+    /// A press on a [`ModalityToggle`] that does not own the modal.
+    Toggle,
+    /// The app or a widget asked, such as a close key.
+    Requested,
 }
 
 /// The open-modal state the picking backend and the wheel router consult.
@@ -72,9 +97,9 @@ impl ModalGuard<'_, '_> {
         !self.open.is_empty()
     }
 
-    pub(crate) fn dismiss_all(&self, commands: &mut Commands) {
+    pub(crate) fn dismiss_all(&self, cause: DismissCause, commands: &mut Commands) {
         for (root, _) in self.open.iter() {
-            commands.trigger(ModalDismiss { entity: root });
+            commands.trigger(ModalDismiss::new(root, cause));
         }
     }
 
@@ -88,7 +113,7 @@ impl ModalGuard<'_, '_> {
                 .iter_ancestors(root)
                 .any(|owner| owner == toggle)
             {
-                commands.trigger(ModalDismiss { entity: root });
+                commands.trigger(ModalDismiss::new(root, DismissCause::Toggle));
                 dismissed = true;
             }
         }

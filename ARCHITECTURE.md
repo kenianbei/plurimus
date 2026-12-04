@@ -365,15 +365,18 @@ bevy_ui's picks as a widget does. A press on a `ModalityToggle` is where
 geometry cannot answer, since an opener sits outside the overlay it closes: an
 enabled toggle is picked in the barrier's place and dismisses only the overlays
 it does not own, those rooted beneath it, so an opener closes its own overlay by
-toggling it and switches away from a neighbour's. Taking the union of the
-overlays covering a position is what admits a submenu inside its parent without
-ordering modal roots against each other. Every scroll converges on one event: a
-wheel tick, routed by this crate from the frame's `PointerInput` at its own
-cell, arbitrated by z-order among the `WheelReceptive` widgets under it that an
-open overlay admits and that can still use that axis - a `ScrollArea` measured
-against its content at the tick, any other receptive widget taken at its word -
-with a tick outside every open overlay dismissing them instead, becomes a
-`ScrollBy`, which whoever stores the scroll consumes - this crate's
+toggling it and switches away from a neighbour's. Dismissing is asking: this
+crate decides what dismisses and the overlay's owner what closes, `ModalDismiss`
+carrying its `DismissCause` - a press, a tick, a toggle or the app's own
+request - so an owner can close on a press and outlast a tick. Taking the union
+of the overlays covering a position is what admits a submenu inside its parent
+without ordering modal roots against each other. Every scroll converges on one
+event: a wheel tick, routed by this crate from the frame's `PointerInput` at its
+own cell, arbitrated by z-order among the `WheelReceptive` widgets under it that
+an open overlay admits and that can still use that axis - a `ScrollArea`
+measured against its content at the tick, any other receptive widget taken at
+its word - with a tick outside every open overlay dismissing them instead,
+becomes a `ScrollBy`, which whoever stores the scroll consumes - this crate's
 `ScrollOffset`, a bevy_ui node's own position, a text editor's engine viewport -
 each clamping the step against its own extent; an app's own key handler sends
 the same event. A `ScrollOffset` stays inside its extent whoever moves it, or

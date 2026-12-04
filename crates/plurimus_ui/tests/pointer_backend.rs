@@ -4,6 +4,8 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Commands, On, ResMut, Resource};
+use bevy_input::mouse::MouseScrollUnit;
+use bevy_input::touch::TouchPhase;
 use bevy_input_focus::InputFocus;
 use bevy_input_focus::tab_navigation::TabIndex;
 use plurimus_core::ratatui_core::layout::{Position, Rect};
@@ -15,9 +17,9 @@ use plurimus_test::{
 };
 use plurimus_ui::bevy_picking::events::{PointerCancel, PointerPress};
 use plurimus_ui::bevy_picking::hover::PointerCaptureMap;
-use plurimus_ui::bevy_picking::pointer::PointerId;
+use plurimus_ui::bevy_picking::pointer::{PointerAction, PointerId, PointerInput, PointerLocation};
 use plurimus_ui::{
-    ComputedWidgetArea, Hovered, ModalDismiss, ModalOpen, Pressed, UiArea, UiPlugin,
+    ComputedWidgetArea, DismissCause, Hovered, ModalDismiss, ModalOpen, Pressed, UiArea, UiPlugin,
 };
 
 const AREA: Rect = Rect::new(2, 1, 6, 3);
@@ -30,6 +32,7 @@ const NOWHERE: Position = Position::new(18, 6);
 struct Seen {
     presses: Vec<Entity>,
     cancels: Vec<Entity>,
+    dismissals: Vec<DismissCause>,
 }
 
 fn app() -> App {
@@ -47,6 +50,9 @@ fn app() -> App {
             seen.cancels.push(cancel.entity);
         }
     });
+    app.add_observer(|dismiss: On<ModalDismiss>, mut seen: ResMut<Seen>| {
+        seen.dismissals.push(dismiss.cause);
+    });
     app.world_mut().spawn(TerminalCamera::default());
     app
 }
@@ -63,6 +69,10 @@ fn spawn_target(app: &mut App, area: Rect) -> Entity {
 
 fn presses(app: &App) -> Vec<Entity> {
     app.world().resource::<Seen>().presses.clone()
+}
+
+fn dismissals(app: &App) -> Vec<DismissCause> {
+    app.world().resource::<Seen>().dismissals.clone()
 }
 
 fn focused(app: &App) -> Option<Entity> {
@@ -138,7 +148,36 @@ fn a_tick_outside_every_open_overlay_dismisses() {
         !app.world().entity(overlay).contains::<ModalOpen>(),
         "the tick dismissed the overlay"
     );
+    assert_eq!(dismissals(&app), [DismissCause::Wheel]);
     assert_eq!(presses(&app), Vec::new());
+}
+
+// An app gating a scroll can only zero it, so a zero step is no tick.
+#[test]
+fn a_scroll_moving_neither_axis_dismisses_nothing() {
+    let mut app = app();
+    let overlay = spawn_target(&mut app, NEIGHBOUR);
+    app.world_mut().entity_mut(overlay).insert(ModalOpen);
+    move_to(&mut app, NOWHERE.x, NOWHERE.y);
+    let location = app
+        .world_mut()
+        .query::<(&PointerId, &PointerLocation)>()
+        .iter(app.world())
+        .find_map(|(id, location)| (*id == PointerId::Mouse).then(|| location.location().cloned()))
+        .flatten()
+        .unwrap();
+    let still = PointerAction::Scroll {
+        unit: MouseScrollUnit::Line,
+        x: 0.0,
+        y: 0.0,
+        phase: TouchPhase::Moved,
+    };
+
+    app.world_mut()
+        .write_message(PointerInput::new(PointerId::Mouse, location, still));
+    app.update();
+
+    assert_eq!(dismissals(&app), []);
 }
 
 #[test]
@@ -184,4 +223,5 @@ fn a_secondary_press_outside_an_open_overlay_dismisses_it() {
     press_button_at(&mut app, MouseButton::Right, NOWHERE.x, NOWHERE.y);
 
     assert!(!app.world().entity(overlay).contains::<ModalOpen>());
+    assert_eq!(dismissals(&app), [DismissCause::Press]);
 }

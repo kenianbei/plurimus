@@ -24,7 +24,7 @@ use plurimus_core::{RasterDeferred, UiOrder};
 use tui_scrollview::ScrollbarVisibility;
 
 use crate::interaction::{ComputedDisabled, ComputedWidgetArea, Hovered, ValueChange, z_order_key};
-use crate::modal::ModalGuard;
+use crate::modal::{DismissCause, ModalGuard};
 use crate::pointer::{cell_of, scroll_step};
 
 /// Declares a widget entity's content to be `content_size` cells,
@@ -258,7 +258,8 @@ const fn consumes(scroll: Option<&ScrollArea>, area: Rect, (columns, rows): (i32
 
 /// Every tick of the frame, at its own cell: the topmost receptive widget
 /// that can move by it and the open overlays admit is sent a [`ScrollBy`],
-/// and a tick outside every open overlay dismisses them.
+/// and a tick outside every open overlay dismisses them. A tick moving
+/// neither axis is no tick, and does neither.
 pub(crate) fn route_wheel(
     mut inputs: MessageReader<PointerInput>,
     cell: Res<CellSize>,
@@ -267,12 +268,12 @@ pub(crate) fn route_wheel(
     mut commands: Commands,
 ) {
     for input in inputs.read() {
-        let Some(step) = scroll_step(input.action) else {
+        let Some(step) = scroll_step(input.action).filter(|&step| step != (0, 0)) else {
             continue;
         };
         let position = cell_of(input.location.position, *cell);
         if modal.dismisses(position) {
-            modal.dismiss_all(&mut commands);
+            modal.dismiss_all(DismissCause::Wheel, &mut commands);
             continue;
         }
         if let Some(entity) = wheel_target(&targets, position, step, &modal) {
