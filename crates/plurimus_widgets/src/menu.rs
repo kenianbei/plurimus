@@ -36,9 +36,6 @@ use plurimus_ui::bevy_ui_widgets::{
 use plurimus_ui::{Hovered, PressFocusDisabled, UiLabel, UiStyle, UiTheme, WheelReceptive};
 use plurimus_ui::{InteractionState, LabeledQuery, Stylable, StylistCache, restyle};
 
-/// Items render above the popup frame.
-const ITEM_ORDER: UiOrder = UiOrder(UiOrder::OVERLAY.0 + 1);
-
 /// Spawn bundle for a menu button; parent its [`menu_popup`] to it.
 pub fn menu_button(label: impl Into<Line<'static>>) -> impl Bundle {
     (
@@ -56,6 +53,9 @@ pub fn menu_button(label: impl Into<Line<'static>>) -> impl Bundle {
 /// Hidden until its button opens it. A press on its frame keeps focus on
 /// the item that holds it rather than walking up to the button, whose focus
 /// would close the menu, and a wheel tick over it scrolls nothing beneath.
+///
+/// Its items draw one [`UiOrder`] above it, whatever order it is given, so
+/// lifting the popup lifts them with it.
 #[must_use]
 pub fn menu_popup(anchor: Entity) -> impl Bundle {
     (
@@ -80,7 +80,7 @@ pub fn menu_item(label: impl Into<Line<'static>>) -> impl Bundle {
         TabIndex(0),
         Hovered::default(),
         StylistCache::default(),
-        ITEM_ORDER,
+        UiOrder::default(),
         UiWidget::default(),
     )
 }

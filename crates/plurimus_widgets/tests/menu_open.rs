@@ -3,10 +3,10 @@
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::hierarchy::ChildOf;
+use bevy_ecs::hierarchy::{ChildOf, Children};
 use bevy_ecs::prelude::{On, ResMut, Resource};
 use plurimus_core::ratatui_core::layout::Rect;
-use plurimus_core::{CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize};
+use plurimus_core::{CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize, UiOrder};
 use plurimus_test::{
     click, composed_frame, move_to, press_at, release_at, write_press_at, write_release_at,
 };
@@ -126,4 +126,52 @@ fn a_deferred_batch_with_a_second_flip_converges() {
         app.update();
     }
     assert!(is_open(&app, &menu), "the trailing click reopened the menu");
+}
+
+const LIFTED: UiOrder = UiOrder(UiOrder::OVERLAY.0 + 30);
+
+fn item_of(app: &App, menu: &Menu) -> Entity {
+    app.world()
+        .entity(menu.popup)
+        .get::<Children>()
+        .expect("one item")[0]
+}
+
+fn shows_item(app: &App) -> bool {
+    composed_frame(app).contains("│ Open │")
+}
+
+#[test]
+fn a_lifted_popup_draws_and_routes_its_items_above_it() {
+    let mut app = app();
+    let menu = spawn_menu(&mut app);
+    app.world_mut().entity_mut(menu.popup).insert(LIFTED);
+    app.update();
+    click(&mut app, 2, 0);
+    let item = item_of(&app, &menu);
+    assert_eq!(
+        app.world().get::<UiOrder>(item),
+        Some(&UiOrder(LIFTED.0 + 1))
+    );
+    assert!(
+        shows_item(&app),
+        "the item draws over the lifted popup's frame"
+    );
+    click(&mut app, 3, 2);
+    assert_eq!(activations(&app), 2, "the press reached the item");
+}
+
+#[test]
+fn an_item_overwritten_with_its_popup_order_is_put_back_above_it() {
+    let mut app = app();
+    let menu = spawn_menu(&mut app);
+    app.update();
+    click(&mut app, 2, 0);
+    let item = item_of(&app, &menu);
+    app.world_mut().entity_mut(menu.popup).insert(LIFTED);
+    app.world_mut().entity_mut(item).insert(LIFTED);
+    app.update();
+    assert!(shows_item(&app), "the item draws over its popup again");
+    click(&mut app, 3, 2);
+    assert_eq!(activations(&app), 2, "the press reached the item");
 }
