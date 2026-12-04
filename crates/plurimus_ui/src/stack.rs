@@ -18,8 +18,6 @@ use bevy_ecs::system::SystemParam;
 use bevy_ui::{ComputedNode, GlobalZIndex, ZIndex};
 use plurimus_core::{UiStackIndex, UiWidget};
 
-use crate::interaction::ComputedWidgetArea;
-
 // An `Entity` orders by its bits, with a later index first; the index
 // itself orders roots the way they were spawned.
 type StackRoot = (i32, i32, u32, Entity);
@@ -32,7 +30,7 @@ pub(crate) struct Tree<'w, 's> {
     parents: Query<'w, 's, &'static ChildOf>,
     children: Query<'w, 's, &'static Children>,
     levels: Query<'w, 's, Level>,
-    kinds: Query<'w, 's, (Has<ComputedNode>, Has<UiWidget>, Has<ComputedWidgetArea>)>,
+    kinds: Query<'w, 's, (Has<ComputedNode>, Has<UiWidget>)>,
 }
 
 #[derive(Default)]
@@ -43,8 +41,9 @@ pub(crate) struct Buffers {
 }
 
 /// Writes every stacked widget's and node's [`UiStackIndex`], counted from
-/// one. An entity that is both takes two positions and holds the widget's,
-/// so its node stays beneath its own widget.
+/// one. An entity that is both a node and a [`UiWidget`] takes two positions
+/// and holds the higher, the widget's, so its node stays beneath its own
+/// widget.
 pub(crate) fn compute_stack(
     tree: Tree,
     mut indices: Query<&mut UiStackIndex>,
@@ -72,10 +71,10 @@ pub(crate) fn compute_stack(
     let mut next = 0;
     for &(.., root) in roots.iter() {
         place_subtree(root, &tree, members, siblings, &mut |entity| {
-            let Ok((is_node, draws, has_area)) = tree.kinds.get(entity) else {
+            let Ok((is_node, is_widget)) = tree.kinds.get(entity) else {
                 return;
             };
-            next += u32::from(is_node) + u32::from(draws || has_area);
+            next += 1 + u32::from(is_node && is_widget);
             if let Ok(mut index) = indices.get_mut(entity) {
                 index.set_if_neq(UiStackIndex(next));
             }

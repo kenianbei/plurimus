@@ -1,4 +1,4 @@
-//! A node beneath a widget in the tree draws over that widget.
+//! Nodes and widgets draw in one order, the tree's.
 
 use bevy_app::App;
 use bevy_color::Color;
@@ -8,8 +8,6 @@ use bevy_ui::{BackgroundColor, Node, UiRect, Val};
 use bevy_ui::{GlobalZIndex, ZIndex};
 use plurimus_bui::BuiPlugin;
 use plurimus_core::ratatui_core::buffer::Buffer;
-
-const LIFTED: GlobalZIndex = GlobalZIndex(1);
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::widgets::Widget;
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiArea, UiWidget};
@@ -18,6 +16,7 @@ use plurimus_widgets::ratatui_widgets::block::Block;
 use plurimus_widgets::ratatui_widgets::clear::Clear;
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
 
+const LIFTED: GlobalZIndex = GlobalZIndex(1);
 const COLS: u16 = 8;
 const ROWS: u16 = 3;
 
@@ -116,7 +115,7 @@ fn a_widget_on_the_node_itself_keeps_covering_it() {
 }
 
 #[test]
-fn a_node_drawing_itself_is_not_lifted_over_its_frame() {
+fn a_node_carrying_a_widget_still_draws_over_its_frame() {
     let mut app = app();
     let root = frame(&mut app, LIFTED);
     app.world_mut().spawn((
@@ -129,7 +128,7 @@ fn a_node_drawing_itself_is_not_lifted_over_its_frame() {
 
     let lines = settle(&mut app);
 
-    assert_eq!(lines[1], "│      │", "the frame's clear covers it");
+    assert_eq!(lines[1], "│no    │");
 }
 
 #[test]
@@ -150,4 +149,50 @@ fn framed_nodes_keep_their_stack_order() {
     let lines = settle(&mut app);
 
     assert_eq!(lines[1], "│ab    │");
+}
+
+fn covering_widget() -> impl bevy_ecs::bundle::Bundle {
+    (
+        UiWidget::new(Paragraph::new("XXXXXXXX")),
+        UiArea::Fixed(Rect::new(0, 0, COLS, 1)),
+    )
+}
+
+#[test]
+fn siblings_draw_in_child_order_whichever_is_the_node() {
+    // The root paints too, so the widget stands between two painting nodes.
+    let mut app = app();
+    let root = app
+        .world_mut()
+        .spawn((Node::default(), BackgroundColor(Color::srgb(1.0, 0.0, 0.0))))
+        .id();
+    app.world_mut().spawn((covering_widget(), ChildOf(root)));
+    app.world_mut()
+        .spawn((row(), Text::new("hi"), ChildOf(root)));
+    assert_eq!(settle(&mut app)[0], "hiXXXXXX", "the later node is over");
+
+    let mut app = self::app();
+    let root = app.world_mut().spawn(Node::default()).id();
+    app.world_mut()
+        .spawn((row(), Text::new("hi"), ChildOf(root)));
+    app.world_mut().spawn((covering_widget(), ChildOf(root)));
+    assert_eq!(settle(&mut app)[0], "XXXXXXXX", "the later widget is over");
+}
+
+#[test]
+fn a_global_z_index_lifts_a_node_over_a_later_widget() {
+    let mut app = app();
+    app.world_mut().spawn((row(), Text::new("hi"), LIFTED));
+    app.world_mut().spawn(covering_widget());
+
+    assert_eq!(settle(&mut app)[0], "hiXXXXXX");
+}
+
+#[test]
+fn a_node_under_no_widget_no_longer_sits_beneath_every_widget() {
+    let mut app = app();
+    app.world_mut().spawn(covering_widget());
+    app.world_mut().spawn((row(), Text::new("hi")));
+
+    assert_eq!(settle(&mut app)[0], "hiXXXXXX");
 }

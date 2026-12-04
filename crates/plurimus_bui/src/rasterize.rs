@@ -1,52 +1,37 @@
 //! Paints extracted `bevy_ui` nodes into camera buffers.
 //!
-//! Nodes under no widget paint in the ui pass ahead of every widget; the
-//! nodes a widget frames paint as its [`FramedNodes`], in the widget sort
-//! directly after it. Each node paints in the order extraction settled -
+//! Nodes paint as [`NodeRun`]s in the widget sort, each run at its place in
+//! the stack. Each node paints in the order extraction settled -
 //! shadow, background, border, then text or a field's row - and each layer is clipped to the
 //! node's inherited clip before a cell is touched, so nothing outside a
 //! scroll container is ever written.
 
 use bevy_color::LinearRgba;
-use bevy_ecs::prelude::{Query, Res};
 use bevy_math::Vec2;
 use bevy_text::Justify;
 use plurimus_core::ratatui_core::buffer::Buffer;
 use plurimus_core::ratatui_core::layout::{Position, Rect};
 use plurimus_core::ratatui_core::style::{Color, Modifier};
 use plurimus_core::ratatui_core::widgets::Widget;
-use plurimus_core::{CameraBuffer, MainEntity, camera_buffer_mut};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use plurimus_core::raster::linear_cell_color;
 
 use super::decorate::{ResolvedGradient, RoundedCorners, dim_toward, sample_gradients};
-use super::extract::{BorderSides, ExtractedBuiNode, ExtractedBuiNodes, FieldRun, TextRun};
+use super::extract::{BorderSides, ExtractedBuiNode, FieldRun, TextRun};
 use super::rect::CellBox;
 use super::text::{Seg, line_width, wrap_spans};
 
-pub(crate) fn rasterize_bui(
-    nodes: Res<ExtractedBuiNodes>,
-    mut cameras: Query<(MainEntity, &mut CameraBuffer)>,
-) {
-    for node in &nodes.nodes {
-        let Some(mut buffer) = camera_buffer_mut(&mut cameras, node.camera) else {
-            continue;
-        };
-        paint(node, &mut buffer.0, nodes.cell);
-    }
-}
-
-/// The nodes one widget frames, drawn directly after it as a widget of
-/// their own. The area handed in is the whole camera, which the nodes' own
-/// rects and clips already address.
-pub(crate) struct FramedNodes {
+/// Nodes no widget stands between in the stack, drawn as one widget. The
+/// area handed in is the whole camera, which the nodes' own rects and clips
+/// already address.
+pub(crate) struct NodeRun {
     pub(crate) nodes: Vec<ExtractedBuiNode>,
     pub(crate) cell: Vec2,
 }
 
-impl Widget for &FramedNodes {
+impl Widget for &NodeRun {
     fn render(self, _: Rect, buffer: &mut Buffer) {
         for node in &self.nodes {
             paint(node, buffer, self.cell);
