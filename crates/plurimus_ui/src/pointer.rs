@@ -331,9 +331,8 @@ pub(crate) fn capture_press(
     commands.entity(press.entity).insert(Pressed);
 }
 
-// A release the frame after its press is sent to what the press hit, the
-// capture not having reached bevy's hover map yet, so it is gated as the
-// press is.
+// A release the frame after its press goes to what the press hit, the
+// capture not yet in bevy's hover map, so it is gated as the press is.
 pub(crate) fn release_press(
     release: On<PointerRelease>,
     pressed: PressedWidget,

@@ -44,9 +44,8 @@ pub(crate) struct NodeHits<'w, 's> {
 }
 
 impl NodeHits<'_, '_> {
-    // A text span is picked as itself and stacks as the node it is text of.
-    // A node carrying a widget holds the widget's position, one above its
-    // own.
+    // A text span is picked as itself and stacks as its node; a node
+    // carrying a widget sits one below the position it holds.
     fn stacked(&self, picked: Entity) -> Option<(Entity, u32, bool)> {
         std::iter::once(picked)
             .chain(self.parents.iter_ancestors(picked))
