@@ -139,3 +139,22 @@ fn a_cursor_moved_while_a_table_is_hidden_is_revealed_when_it_is_shown() {
 
     assert_eq!(offset_of(&app, table), Position::new(0, 1));
 }
+
+#[test]
+fn a_cursor_moved_as_a_list_is_shown_outranks_one_moved_while_hidden() {
+    let mut app = app();
+    let (list, items) = spawn_list(&mut app, 30);
+    hide(&mut app, list);
+    point(&mut app, list, items[20]);
+
+    app.world_mut()
+        .entity_mut(list)
+        .insert(ActiveDescendant(Some(items[0])));
+    show(&mut app, list);
+
+    assert_eq!(
+        offset_of(&app, list),
+        Position::ORIGIN,
+        "the cursor revealed on the frame it shows is the last reveal"
+    );
+}

@@ -120,6 +120,17 @@ impl ScrollArea {
             stepped_offset(offset.y, step.1, max.y),
         )
     }
+
+    /// The offset nearest `offset` that shows `target` in this area drawn at
+    /// `area`, clamped to the content's extent.
+    fn revealed(self, area: Rect, offset: Position, target: Rect) -> Position {
+        let viewport = self.viewport(area);
+        let max = max_offset(self.content_size, viewport);
+        Position::new(
+            reveal_axis(offset.x, target.x, target.width, viewport.width).min(max.x),
+            reveal_axis(offset.y, target.y, target.height, viewport.height).min(max.y),
+        )
+    }
 }
 
 // Bevy leaves required components behind. `try_`, since a despawn runs
@@ -137,10 +148,10 @@ fn release_scroll_area(mut world: DeferredWorld, context: HookContext) {
 /// Scroll offset in cells from the content's top-left.
 ///
 /// Kept within the [`max_offset`] of the content in the area's
-/// [`ScrollArea::viewport`]: systems mutating it clamp, and
-/// [`UiSystems::Settle`](crate::UiSystems::Settle) clamps it again whenever
-/// the area or the content changes under it. The render side only reads it
-/// (extraction is one-directional).
+/// [`ScrollArea::viewport`]: [`UiSystems::Settle`](crate::UiSystems::Settle)
+/// clamps it whenever it, the area or the content changes, so a value
+/// written past the end lands on the end before the frame's pointer events.
+/// The render side only reads it (extraction is one-directional).
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScrollOffset(pub Position);
 
@@ -302,6 +313,7 @@ fn stepped_offset(offset: u16, step: i32, max: u16) -> u16 {
 
 /// A reveal that arrived while its area had no viewport.
 #[derive(Component, Debug, Clone, Copy)]
+#[component(storage = "SparseSet")]
 pub(crate) struct PendingReveal(Rect);
 
 pub(crate) fn scroll_into_view(
@@ -318,23 +330,13 @@ pub(crate) fn scroll_into_view(
             .insert(PendingReveal(event.target));
         return;
     }
-    let revealed = revealed_offset(*scroll, computed.0, offset.0, event.target);
+    commands.entity(event.entity).remove::<PendingReveal>();
+    let revealed = scroll.revealed(computed.0, offset.0, event.target);
     apply_offset(event.entity, revealed, &mut offset, &mut commands);
 }
 
-/// The offset nearest `offset` that shows `target`, clamped to the content.
-fn revealed_offset(scroll: ScrollArea, area: Rect, offset: Position, target: Rect) -> Position {
-    let viewport = scroll.viewport(area);
-    let max = scroll.max_offset(area);
-    Position::new(
-        reveal_axis(offset.x, target.x, target.width, viewport.width).min(max.x),
-        reveal_axis(offset.y, target.y, target.height, viewport.height).min(max.y),
-    )
-}
-
-/// Lands a held reveal, or clamps the offset, wherever the area or the
-/// content moved under an unchanged offset - the one writer that does not
-/// clamp for itself.
+/// Lands a held reveal, or clamps the offset, wherever it, the area or the
+/// content moved.
 pub(crate) fn settle_scroll_offsets(
     mut areas: Query<
         (
@@ -344,7 +346,11 @@ pub(crate) fn settle_scroll_offsets(
             &mut ScrollOffset,
             Option<&PendingReveal>,
         ),
-        Or<(Changed<ComputedWidgetArea>, Changed<ScrollArea>)>,
+        Or<(
+            Changed<ComputedWidgetArea>,
+            Changed<ScrollArea>,
+            Changed<ScrollOffset>,
+        )>,
     >,
     mut commands: Commands,
 ) {
@@ -354,10 +360,9 @@ pub(crate) fn settle_scroll_offsets(
         }
         let settled = if let Some(PendingReveal(target)) = pending {
             commands.entity(entity).remove::<PendingReveal>();
-            revealed_offset(*scroll, computed.0, offset.0, *target)
+            scroll.revealed(computed.0, offset.0, *target)
         } else {
-            let max = scroll.max_offset(computed.0);
-            Position::new(offset.0.x.min(max.x), offset.0.y.min(max.y))
+            scroll.stepped(computed.0, offset.0, (0, 0))
         };
         apply_offset(entity, settled, &mut offset, &mut commands);
     }

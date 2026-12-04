@@ -136,3 +136,16 @@ fn a_reveal_while_hidden_lands_when_the_area_is_shown() {
 
     assert_eq!(offset_of(&app, scrolled), Position::new(0, 4));
 }
+
+#[test]
+fn an_offset_written_past_the_end_lands_on_the_end() {
+    let mut app = app();
+    let scrolled = spawn_scrolled(&mut app);
+
+    app.world_mut()
+        .entity_mut(scrolled)
+        .insert(ScrollOffset(Position::new(5, 50)));
+    app.update();
+
+    assert_eq!(offset_of(&app, scrolled), Position::new(0, 7));
+}
