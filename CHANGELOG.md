@@ -39,6 +39,50 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking: widgets and `bevy_ui` nodes stack in one order, the entity tree's,
+  and `UiOrder` is removed.** Order is now what it is on a bevy window: a child
+  draws over its parent, a later sibling over an earlier one, `ZIndex` reorders
+  siblings, and `GlobalZIndex` lifts an entity and everything beneath it out of
+  its parent's order to rank among the roots. Both are bevy's types, re-exported
+  from `plurimus_ui`, and they order a cell widget exactly as they order a node.
+  An entity that is neither still counts as a level, so widgets grouped under a
+  plain parent stack as a group. `UiOrder` and `UiOrder::OVERLAY` are gone with
+  no alias.
+  - **Migrating.** `UiOrder(n)` on a widget with no parent becomes `ZIndex(n)`.
+    An order that had to beat everything, such as `UiOrder::OVERLAY`, becomes a
+    `GlobalZIndex`. An app that lifted an overlay by rewriting the order of
+    every widget inside it puts one `GlobalZIndex` on the overlay's root and
+    deletes the pass. A widget that drew over another only because of its number
+    is made its child, a later sibling, or given a `ZIndex`.
+  - **Popovers** require `GlobalZIndex` at the new `Popover::Z`, the same height
+    `UiOrder::OVERLAY` had, so a popover still opens over everything an app has
+    not lifted higher, whatever it is a child of. An overlay that must cover
+    popovers takes a `GlobalZIndex` above `Popover::Z`. Menu rows and tabs no
+    longer carry an order of their own: they are children of their popup and
+    bar.
+  - **Nodes are no longer beneath every widget.** A node draws at its place in
+    the tree like anything else: over the widgets before it, under those after
+    it, and one step beneath a widget on its own entity. A node that should stay
+    behind a widget is spawned before it or given a lower `ZIndex`.
+  - **Picking follows the same order.** A node drawn over a widget now takes the
+    press and the hover, as it would on a window, where a widget hit used to
+    beat every node hit. A layout node laid over widgets, such as a full-screen
+    container for toasts, needs `Pickable::IGNORE` to let presses through. A
+    press or release on a node inside a widget still reaches the widget: a label
+    drawn over a widget does not take its press. A wheel tick does not reach a
+    scrolling widget beneath a node that blocks, unless the node is inside that
+    widget, and the node receives bevy's `PointerScroll` instead.
+  - **The position is `UiStackIndex`,** a new component in `plurimus_core` that
+    `UiWidget` requires, and `ExtractedWidget::order` and `with_order` are now
+    `u32` positions. `plurimus_ui` writes it once a frame in the new
+    `UiSystems::Stack` set in `PostUpdate`; a system that sets a `ZIndex` or
+    `GlobalZIndex` in `PostUpdate` orders itself before that set to be drawn the
+    same frame. A widget spawned after the set has run holds position 0 until
+    the next frame and draws beneath everything for that one frame. On
+    `plurimus_core` alone nothing writes the position, so an app that wants an
+    order there writes `UiStackIndex` itself.
+  - An opener pressed outside an open overlay is now picked over the nodes of
+    every camera, as the barrier it stands in for is.
 - **Breaking: `ModalDismiss` says what sent it.** Its new `cause` is a
   `DismissCause`: `Press` (outside every open overlay), `Wheel` (a tick outside
   them), `Toggle` (a press on an opener that does not own the overlay) or
@@ -83,13 +127,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   overlay closed on a scroll whose deltas were both zero - one an app had zeroed
   to hold back a touchpad's motion, since a `PointerInput` cannot be dropped -
   as though it were a tick outside them. It now does nothing.
-- **A menu's rows draw above their popup whatever order the popup has.** Rows
-  had a fixed order, one above `UiOrder::OVERLAY`. A popup given a higher order,
-  as an app stacking overlays gives it, covered its own rows, and a press on a
-  row reached the popup instead. Rows now take the popup's order plus one, as a
-  tab bar's tabs take the bar's, so lifting the popup lifts its rows. A row's
-  order belongs to the menu: an order written onto a row directly is replaced
-  the next frame.
+- **A menu's rows draw above their popup wherever the popup is lifted.** Rows
+  had a fixed order, one above a popover's default. A popup lifted higher, as an
+  app stacking overlays lifts it, covered its own rows, and a press on a row
+  reached the popup instead. Rows now stack over their popup as its children, as
+  every child does under the one stacking order above.
 
 ## [0.10.1] - 2026-11-10
 
