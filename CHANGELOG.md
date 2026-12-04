@@ -18,6 +18,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--features 3d`.
 - **The README opens on a 2d/3d pair**: the `pong` recording beside a recording
   of the fox.
+- **A placeholder in an empty `TextField`.** A `TextPlaceholder(Line)` on the
+  field draws as a hint while its value is empty, focused or not, with the caret
+  over its first cell so typing replaces it in place. Its spans keep their own
+  styles over the field's, so an app dims it by styling the line, and it is cut
+  to the row by the theme's overflow. It is never the value: a `TextMask` leaves
+  it readable, and it is never copied or submitted. The bevy_ui node field is
+  unchanged; it takes upstream's placeholder when bevy ships one.
 
 ### Changed
 
