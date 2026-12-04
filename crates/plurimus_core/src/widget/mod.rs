@@ -15,7 +15,7 @@ use ratatui_core::buffer::Buffer;
 use ratatui_core::layout::Rect;
 use ratatui_core::widgets::{StatefulWidget, Widget};
 
-use placement::{ComputedUiCamera, UiArea};
+use placement::{ComputedUiCamera, UiArea, UiStackIndex};
 
 pub mod placement;
 pub(crate) mod raster;
@@ -53,7 +53,7 @@ where
 /// 3d) takes on that content's colors. Overlays belong on their own
 /// camera - see [`UiCamera`](crate::UiCamera).
 #[derive(Component, Clone)]
-#[require(UiArea, ComputedUiCamera)]
+#[require(UiArea, ComputedUiCamera, UiStackIndex)]
 pub struct UiWidget(pub(crate) Arc<dyn TerminalWidget>);
 
 impl UiWidget {

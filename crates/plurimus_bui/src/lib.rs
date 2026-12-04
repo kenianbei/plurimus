@@ -112,6 +112,7 @@ impl Plugin for BuiPlugin {
             )
                 .chain(),
         );
+        configure_stack(app);
         register_propagation(app);
         app.add_systems(
             PostUpdate,
@@ -130,7 +131,6 @@ impl Plugin for BuiPlugin {
                 )
                     .in_set(UiSystems::Content),
                 ui_layout_system.in_set(UiSystems::Layout),
-                stack::compute_ui_stack.in_set(UiSystems::Stack),
                 (update_clipping_system, rect::compute_node_rects).in_set(UiSystems::PostLayout),
             ),
         );
@@ -142,6 +142,20 @@ impl Plugin for BuiPlugin {
             rasterize::rasterize_bui.before(plurimus_core::WidgetRasterize),
         );
     }
+}
+
+// The one order is `plurimus_ui`'s, built where upstream builds its own.
+fn configure_stack(app: &mut App) {
+    app.configure_sets(
+        PostUpdate,
+        plurimus_ui::UiSystems::Stack.in_set(UiSystems::Stack),
+    );
+    app.add_systems(
+        PostUpdate,
+        stack::fill_ui_stack
+            .in_set(UiSystems::Stack)
+            .after(plurimus_ui::UiSystems::Stack),
+    );
 }
 
 // `plurimus_ui` installs picking, its pointer and upstream's widget

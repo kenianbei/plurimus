@@ -49,6 +49,16 @@ impl UiOrder {
     pub const OVERLAY: Self = Self(i32::MAX / 2);
 }
 
+/// Where a widget sits in the one draw and pick order, lowest first.
+///
+/// `plurimus_ui` writes it once a frame from the entity tree, so read it
+/// rather than write it wherever that crate is installed. Zero is a widget
+/// not placed in the order yet - one spawned after it was built, or any
+/// widget where nothing builds it - which sorts beneath every placed one,
+/// equal positions falling back to the entity.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct UiStackIndex(pub u32);
+
 /// Present on every entity a [`Propagate<Hidden>`](bevy_app::Propagate) reaches - the entity
 /// carrying it and everything beneath through `ChildOf`: none of it is
 /// rendered or interactive while present.
