@@ -63,7 +63,7 @@ pub use table::{
 };
 pub use text::{
     Submit, TextChanged, TextEditor, TextEditorAction, TextEditorKeys, TextField, TextInput,
-    TextInputAction, TextInputKeys, TextMask, text_editor, text_field,
+    TextInputAction, TextInputKeys, TextMask, TextPlaceholder, text_editor, text_field,
 };
 
 pub(crate) use button::style_buttons;

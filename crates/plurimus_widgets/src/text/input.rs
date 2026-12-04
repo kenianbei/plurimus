@@ -19,8 +19,13 @@ use bevy_input_focus::{FocusLost, FocusedInput, InputFocus};
 use plurimus_term::{Clipboard, PasteMessage, TerminalCursorStyle};
 
 use crate::ValueChange;
+use crate::fitted::{FittedLabel, LabelFrame};
 use plurimus_core::UiWidget;
-use plurimus_core::ratatui_core::layout::Position;
+use plurimus_core::ratatui_core::buffer::Buffer;
+use plurimus_core::ratatui_core::layout::{Position, Rect};
+use plurimus_core::ratatui_core::style::Style;
+use plurimus_core::ratatui_core::text::Line;
+use plurimus_core::ratatui_core::widgets::Widget;
 use plurimus_term::HeldModifiers;
 use plurimus_ui::{
     ComputedDisabled, ComputedWidgetArea, Hovered, StylistDisabled, TextInput, TextInputAction,
@@ -69,6 +74,16 @@ pub struct TextField;
 /// cluster, so a double-width glyph takes two cells.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TextMask(pub char);
+
+/// A hint a [`TextField`] draws while its value is empty, focused or not,
+/// with the caret over its first cell so typing replaces it in place.
+///
+/// The line's own span styles patch over the field's resolved style, so an
+/// app dims it by styling the line, and it is cut by the theme's
+/// [`TextOverflow`](plurimus_ui::TextOverflow). It is never the value:
+/// [`TextMask`] does not mask it and nothing copies or submits it.
+#[derive(Component, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TextPlaceholder(pub Line<'static>);
 
 /// A [`TextField`] was submitted with Enter, carrying the value at that
 /// moment.
@@ -210,6 +225,7 @@ pub(crate) fn style_text_inputs(
             StateQuery,
             &TextInput,
             Option<&TextMask>,
+            Option<&TextPlaceholder>,
             &ComputedWidgetArea,
             &mut StylistCache,
             &mut UiWidget,
@@ -218,16 +234,39 @@ pub(crate) fn style_text_inputs(
         Stylable<TextField>,
     >,
 ) {
-    for (state, text, mask, area, mut cache, mut widget, mut widget_cursor) in &mut fields {
+    for (state, text, mask, placeholder, area, mut cache, mut widget, mut widget_cursor) in
+        &mut fields
+    {
         let width = area.0.width;
-        let next = observed(state, &focus, hashed_bits((text, mask, width)));
+        let next = observed(state, &focus, hashed_bits((text, mask, placeholder, width)));
         if !cache.redraws(next, theme.is_changed()) {
             continue;
         }
         let row = text.row(mask.map(|TextMask(glyph)| *glyph));
         widget_cursor.cell = Some(Position::new(row.caret_column(width), 0));
         let style = next.style(&theme);
-        *widget = UiWidget::new(TextRow::new(row, style, next.state().focused, &theme));
+        let is_focused = next.state().focused;
+        *widget = match placeholder.filter(|_| text.value().is_empty()) {
+            Some(TextPlaceholder(hint)) => UiWidget::new(PlaceholderRow {
+                hint: FittedLabel::new(hint, style, LabelFrame::PLAIN, theme.overflow),
+                caret: is_focused.then_some(theme.caret),
+            }),
+            None => UiWidget::new(TextRow::new(row, style, is_focused, &theme)),
+        };
+    }
+}
+
+struct PlaceholderRow {
+    hint: FittedLabel,
+    caret: Option<Style>,
+}
+
+impl Widget for &PlaceholderRow {
+    fn render(self, area: Rect, buffer: &mut Buffer) {
+        Widget::render(&self.hint, area, buffer);
+        if let Some(caret) = self.caret {
+            buffer.set_style(Rect::new(area.x, area.y, 1, 1).intersection(area), caret);
+        }
     }
 }
 

@@ -19,7 +19,7 @@ mod pointer;
 
 pub use editor::{TextChanged, TextEditor, text_editor};
 pub use editor_keys::{TextEditorAction, TextEditorKeys};
-pub use input::{Submit, TextField, TextMask, text_field};
+pub use input::{Submit, TextField, TextMask, TextPlaceholder, text_field};
 pub use plurimus_ui::{TextInput, TextInputAction, TextInputKeys};
 
 pub(crate) use editor::{
