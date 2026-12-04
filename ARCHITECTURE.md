@@ -289,38 +289,38 @@ Interaction over anything with an area. `UiPlugin` computes
 reports the widgets under the pointer, per terminal camera, as one `PointerHits`
 ordered just above bevy_ui's nodes on that camera and sorted by z-order, so
 bevy's hover map, pointer capture, pointer events and click counts are the
-pointer vocabulary a widget observes, around two ordered phases of this crate's
-own - `Areas`, before `PickingSystems::Backend`, and `Route`, after
-`PickingSystems::Hover`. The pointer is bevy's own: `UiPlugin` installs
-`bevy_picking`'s `PointerInputPlugin`, mouse on and touch off, which raises the
-mouse pointer from the window events `plurimus_term`'s sink writes, and orders
-the terminal's input ahead of its reading so a pump never lags it a frame; a
-cell is a pointer at its centre in `CellSize` pixels, and the batch a press ends
-is the sink's rule, so what follows a press lands a frame later against the
-state the press left. A primary press on a widget captures the pointer to it
-through `PointerCaptureMap`, so its drag and release reach it wherever the
-pointer goes, and marks it `Pressed` - all but the widgets `bevy_ui_widgets`'
-own observers drive, which `UiPlugin` installs (every fontless plugin, and the
-`UiScale` three of them read): a `Button`, `Checkbox`, `RadioButton`, `Tab` or
-`MenuItem` presses, releases and clicks by bevy's hover map, as a node does, so
-a release off one lands off it. `click_cell` is how a widget tells a click that
-ended on it from one that did not, and `pointer_cell` reads the cell under any
-pointer event, both from the event's live position rather than its hit, which
-under capture is the press's. What a press may do is a two-marker vocabulary
-beside bevy's `Pickable`: an `InteractionDisabled` widget is inert rather than
-invisible - it is still a hit, so it blocks what is beneath, but no gesture
-starts on it and its press goes no higher - while wheel ticks still fall through
-it, consuming being the wheel router's own opt-in; `Pickable::IGNORE` is
-transparency, the widget keeping its area for nothing the pointer does; and
-`PressFocusDisabled` suppresses only the focus a press would move, so a toolbar
-control is tab-reachable without a click on it taking the keyboard. Disabled
-reaches a widget's descendants as hidden does, through `ComputedDisabled`,
-resolved in `Areas` and read on every input path and by the stylists alike, so a
-disabled container is inert inside rather than merely drawn so; the same pass
-writes `InteractionDisabled` onto what it reaches, since upstream's observers
-read the entity's own flag alone, and takes back only what it wrote. Focus
-otherwise follows a press to the first `TabIndex` carrier at or above what it
-lands on - a part of a widget focuses the widget - stopping at
+pointer vocabulary a widget observes, around three ordered phases of this
+crate's own - `Areas` and then `Settle`, before `PickingSystems::Backend`, and
+`Route`, after `PickingSystems::Hover`. The pointer is bevy's own: `UiPlugin`
+installs `bevy_picking`'s `PointerInputPlugin`, mouse on and touch off, which
+raises the mouse pointer from the window events `plurimus_term`'s sink writes,
+and orders the terminal's input ahead of its reading so a pump never lags it a
+frame; a cell is a pointer at its centre in `CellSize` pixels, and the batch a
+press ends is the sink's rule, so what follows a press lands a frame later
+against the state the press left. A primary press on a widget captures the
+pointer to it through `PointerCaptureMap`, so its drag and release reach it
+wherever the pointer goes, and marks it `Pressed` - all but the widgets
+`bevy_ui_widgets`' own observers drive, which `UiPlugin` installs (every
+fontless plugin, and the `UiScale` three of them read): a `Button`, `Checkbox`,
+`RadioButton`, `Tab` or `MenuItem` presses, releases and clicks by bevy's hover
+map, as a node does, so a release off one lands off it. `click_cell` is how a
+widget tells a click that ended on it from one that did not, and `pointer_cell`
+reads the cell under any pointer event, both from the event's live position
+rather than its hit, which under capture is the press's. What a press may do is
+a two-marker vocabulary beside bevy's `Pickable`: an `InteractionDisabled`
+widget is inert rather than invisible - it is still a hit, so it blocks what is
+beneath, but no gesture starts on it and its press goes no higher - while wheel
+ticks still fall through it, consuming being the wheel router's own opt-in;
+`Pickable::IGNORE` is transparency, the widget keeping its area for nothing the
+pointer does; and `PressFocusDisabled` suppresses only the focus a press would
+move, so a toolbar control is tab-reachable without a click on it taking the
+keyboard. Disabled reaches a widget's descendants as hidden does, through
+`ComputedDisabled`, resolved in `Areas` and read on every input path and by the
+stylists alike, so a disabled container is inert inside rather than merely drawn
+so; the same pass writes `InteractionDisabled` onto what it reaches, since
+upstream's observers read the entity's own flag alone, and takes back only what
+it wrote. Focus otherwise follows a press to the first `TabIndex` carrier at or
+above what it lands on - a part of a widget focuses the widget - stopping at
 `PressFocusDisabled`, whose promise covers what is inside it but an upstream
 `Checkbox`, whose own press handler focuses it and is ordered after nothing, and
 at an open overlay's root, whose opener lies outside it; a walk that finds none,

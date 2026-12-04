@@ -16,8 +16,8 @@
 //! so its drag and release reach it wherever the pointer goes, and
 //! [`click_cell`] is how a widget tells a click that ended on it from one
 //! that did not. The [`UiSystems`] phases run in a fixed order each frame so
-//! areas exist before the backend hit-tests them and hit-testing is done
-//! before the wheel routes.
+//! areas exist and scroll offsets are settled against them before the
+//! backend hit-tests them, and hit-testing is done before the wheel routes.
 //!
 //! [`UiTheme`] is the other half of that contract: a widget library resolves
 //! its look from the app's theme rather than owning one, so widgets from
