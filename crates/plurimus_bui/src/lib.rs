@@ -62,7 +62,7 @@ mod visibility;
 
 pub use bevy_text;
 pub use bevy_ui_widgets;
-pub use rect::ComputedNodeRect;
+pub use rect::{ComputedNodeRect, node_cell_rects};
 
 use bevy_app::{App, HierarchyPropagatePlugin, Plugin, PostUpdate, PropagateSet};
 use bevy_camera::visibility::VisibilitySystems;

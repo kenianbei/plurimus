@@ -107,20 +107,23 @@ pub(crate) fn node_boxes(
     )
 }
 
-type NodeGeometry<'a> = (
-    &'a ComputedNode,
-    &'a UiGlobalTransform,
-    &'a ComputedUiTargetCamera,
-    Option<&'a CalculatedClip>,
-);
-
-fn node_rects(
-    geometry: NodeGeometry<'_>,
-    cameras: &Query<&ResolvedViewport>,
+/// The node's rects in cells: its outer box, its content box, and the outer
+/// box under `clip`, each cut to `viewport`. `None` when the node lies wholly
+/// outside it.
+///
+/// `viewport` is the viewport, in cells, of the camera the node is laid out
+/// through: its origin is added and the rects are cut to it. `cell` is a
+/// cell's size in the pixels `computed` is laid out in. A host laying nodes
+/// out through a window's camera passes the whole window, at the origin, and
+/// its cell in physical pixels.
+#[must_use]
+pub fn node_cell_rects(
+    computed: &ComputedNode,
+    transform: &UiGlobalTransform,
+    clip: Option<&CalculatedClip>,
+    viewport: Rect,
     cell: Vec2,
 ) -> Option<ComputedNodeRect> {
-    let (computed, transform, camera, clip) = geometry;
-    let viewport = cameras.get(camera.get()?).ok()?.0;
     let (node, content) = node_boxes(computed, transform, viewport, cell);
     let rect = node.clamped(viewport);
     if rect.is_empty() {
@@ -179,7 +182,10 @@ pub(crate) fn compute_node_rects(
     mut commands: Commands,
 ) {
     for (entity, computed, transform, camera, clip, rect) in &mut nodes {
-        let resolved = node_rects((computed, transform, camera, clip), &cameras, cell.vec())
+        let resolved = camera
+            .get()
+            .and_then(|camera| cameras.get(camera).ok())
+            .and_then(|viewport| node_cell_rects(computed, transform, clip, viewport.0, cell.vec()))
             .unwrap_or_default();
         match rect {
             Some(mut rect) => {
@@ -194,12 +200,80 @@ pub(crate) fn compute_node_rects(
 
 #[cfg(test)]
 mod tests {
-    use super::{CellBox, clip_cells};
+    use super::{CellBox, clip_cells, node_cell_rects};
     use bevy_math::{Affine2, Vec2};
-    use bevy_ui::CalculatedClip;
+    use bevy_ui::{CalculatedClip, ComputedNode, UiGlobalTransform};
     use plurimus_core::ratatui_core::layout::Rect;
 
     const VIEWPORT: Rect = Rect::new(2, 1, 6, 4);
+
+    fn node(min: Vec2, size: Vec2) -> (ComputedNode, UiGlobalTransform) {
+        let computed = ComputedNode {
+            size,
+            ..ComputedNode::default()
+        };
+        (computed, Affine2::from_translation(min + size / 2.0).into())
+    }
+
+    fn outer(min: Vec2, size: Vec2, viewport: Rect, cell: Vec2) -> Option<Rect> {
+        let (computed, transform) = node(min, size);
+        node_cell_rects(&computed, &transform, None, viewport, cell).map(|rects| rects.rect)
+    }
+
+    #[test]
+    fn a_node_is_offset_by_the_origin_of_the_viewport_it_is_laid_out_in() {
+        let (min, size) = (Vec2::new(1.0, 1.0), Vec2::new(3.0, 2.0));
+
+        assert_eq!(
+            outer(min, size, VIEWPORT, Vec2::ONE),
+            Some(Rect::new(3, 2, 3, 2))
+        );
+        let window = Rect::new(0, 0, 8, 5);
+        assert_eq!(
+            outer(min, size, window, Vec2::ONE),
+            Some(Rect::new(1, 1, 3, 2))
+        );
+    }
+
+    #[test]
+    fn a_node_at_twice_the_pixels_lands_on_the_same_cells_at_twice_the_cell() {
+        let (min, size) = (Vec2::new(12.0, 8.0), Vec2::new(20.0, 24.0));
+        let cell = Vec2::new(4.0, 8.0);
+        let window = Rect::new(0, 0, 20, 10);
+
+        let plain = outer(min, size, window, cell);
+
+        assert_eq!(plain, Some(Rect::new(3, 1, 5, 3)));
+        assert_eq!(outer(min * 2.0, size * 2.0, window, cell * 2.0), plain);
+    }
+
+    #[test]
+    fn a_node_wholly_outside_the_viewport_has_no_rects() {
+        let beside = outer(
+            Vec2::new(6.0, 0.0),
+            Vec2::new(3.0, 1.0),
+            VIEWPORT,
+            Vec2::ONE,
+        );
+
+        assert_eq!(beside, None);
+    }
+
+    #[test]
+    fn the_content_box_is_the_outer_box_less_border_and_the_visible_one_is_clipped() {
+        let (mut computed, transform) = node(Vec2::ZERO, Vec2::new(6.0, 4.0));
+        computed.border.min_inset = Vec2::ONE;
+        computed.border.max_inset = Vec2::ONE;
+        let mut clip = CalculatedClip::default();
+        push_clip(&mut clip, Vec2::new(1.5, 2.0), Vec2::new(3.0, 4.0));
+
+        let rects = node_cell_rects(&computed, &transform, Some(&clip), VIEWPORT, Vec2::ONE)
+            .expect("the node is in view");
+
+        assert_eq!(rects.rect, Rect::new(2, 1, 6, 4));
+        assert_eq!(rects.content, Rect::new(3, 2, 4, 2));
+        assert_eq!(rects.visible, Rect::new(2, 1, 3, 4));
+    }
 
     #[test]
     fn a_box_is_cut_to_the_viewport_on_every_side() {
