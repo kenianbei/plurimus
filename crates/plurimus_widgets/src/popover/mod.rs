@@ -8,11 +8,12 @@
 //! that, is clamped into the viewport, which is why a popover near an edge
 //! stays wholly visible instead of being cut off.
 //!
-//! What it attaches to is either the anchor's whole area or one cell of the
-//! anchor's content, which is what puts a completion list under a caret: the
-//! cell is named in content space and the anchor's own [`ScrollOffset`] maps
-//! it, so an editor says where its caret is exactly once, in the component
-//! it already publishes it in.
+//! What it attaches to is either the anchor's whole area or a rect of the
+//! anchor's content - a caret's cell, a wide glyph's two, a word - which is
+//! what puts a completion list under a caret: the rect is named in content
+//! space and the anchor's own [`ScrollOffset`] maps it, so an editor says
+//! where its caret is exactly once, in the component it already publishes
+//! it in.
 //!
 //! Every side attaches to an *outer* edge, so a box drawn *inside* its
 //! anchor is not a popover at all - it is a child holding a
@@ -30,7 +31,7 @@ use plurimus_core::{
     CameraViewports, ComputedUiCamera, Hidden, Propagate, UiArea, UiCamera, UiOrder, local_area,
 };
 use plurimus_ui::bevy_picking::events::{PointerClick, PointerPress};
-use plurimus_ui::{ComputedWidgetArea, ScrollOffset, screen_cell};
+use plurimus_ui::{ComputedWidgetArea, ScrollOffset};
 
 use rect::popover_rect;
 
@@ -99,15 +100,17 @@ pub enum PopoverAlign {
 pub struct Popover {
     /// The widget this popover attaches to.
     pub anchor: Entity,
-    /// Which cell of the anchor to attach to, in the anchor's content
-    /// space; `None` attaches to the whole of its area.
+    /// Which cells of the anchor to attach to, a rect in the anchor's
+    /// content space; `None` attaches to the whole of its area.
     ///
     /// Content space rather than screen space, so a caret is named the way
     /// [`WidgetCursor`](plurimus_ui::WidgetCursor) names it and the
     /// anchor's own [`ScrollOffset`] is applied here rather than by
-    /// whoever set this. A cell scrolled out of the anchor's view places
-    /// the popover nowhere, since there is nothing on screen to attach to.
-    pub cell: Option<Position>,
+    /// whoever set this. The popover sides, mirrors and aligns against the
+    /// part of the rect the anchor shows; a rect wholly scrolled out of view,
+    /// or an empty one, places it nowhere, since there is nothing on screen
+    /// to attach to.
+    pub cells: Option<Rect>,
     /// Which camera to draw on; `None` takes the anchor's.
     ///
     /// The camera's viewport is also what the popover mirrors and clamps
@@ -133,7 +136,7 @@ impl Popover {
     pub const fn new(anchor: Entity, size: Size) -> Self {
         Self {
             anchor,
-            cell: None,
+            cells: None,
             camera: None,
             side: PopoverSide::Bottom,
             align: PopoverAlign::Start,
@@ -144,8 +147,15 @@ impl Popover {
     /// Attaches to one cell of the anchor's content rather than to the
     /// whole of its area.
     #[must_use]
-    pub const fn with_cell(mut self, cell: Position) -> Self {
-        self.cell = Some(cell);
+    pub const fn with_cell(self, cell: Position) -> Self {
+        self.with_cells(Rect::new(cell.x, cell.y, 1, 1))
+    }
+
+    /// Attaches to a rect of the anchor's content rather than to the whole
+    /// of its area.
+    #[must_use]
+    pub const fn with_cells(mut self, cells: Rect) -> Self {
+        self.cells = Some(cells);
         self
     }
 
@@ -260,15 +270,29 @@ pub(crate) fn place_popovers(
     }
 }
 
-/// What the popover is placed against: the anchor's whole area, or the one
-/// cell of its content [`Popover::cell`] names.
+/// What the popover is placed against: the anchor's whole area, or the
+/// visible part of the content rect [`Popover::cells`] names.
 ///
-/// `None` is "nowhere to attach to" - an anchor drawing nothing, or a cell
+/// `None` is "nowhere to attach to" - an anchor drawing nothing, or a rect
 /// scrolled out of its window - which places the popover at [`Rect::ZERO`]
 /// rather than anywhere a guess would put it.
 fn anchor_rect(popover: &Popover, area: Rect, offset: Option<&ScrollOffset>) -> Option<Rect> {
-    match popover.cell {
+    match popover.cells {
         None => (!area.is_empty()).then_some(area),
-        Some(cell) => screen_cell(cell, area, offset).map(|cell| Rect::new(cell.x, cell.y, 1, 1)),
+        Some(cells) => screen_cells(cells, area, offset),
     }
+}
+
+fn screen_cells(cells: Rect, area: Rect, offset: Option<&ScrollOffset>) -> Option<Rect> {
+    let offset = offset.map_or(Position::ORIGIN, |offset| offset.0);
+    let window = Rect::new(offset.x, offset.y, area.width, area.height);
+    let shown = cells.intersection(window);
+    (!shown.is_empty()).then(|| {
+        Rect::new(
+            area.x + (shown.x - offset.x),
+            area.y + (shown.y - offset.y),
+            shown.width,
+            shown.height,
+        )
+    })
 }

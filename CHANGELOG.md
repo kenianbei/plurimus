@@ -36,6 +36,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `ModalDismiss` is `#[non_exhaustive]`, so a pattern naming its fields needs
   `..`, and an app sending one builds it with
   `ModalDismiss::new(entity, DismissCause::Requested)`.
+- **Breaking: a popover attaches to a rect of its anchor's content.**
+  `Popover::cell: Option<Position>` is now `cells: Option<Rect>`, and
+  `with_cells` names a span - a wide glyph's two cells, a word - which the
+  popover sides, mirrors and aligns against whole, so opening beside a
+  double-width glyph no longer overlaps its other half. A span partly scrolled
+  out of the anchor's window attaches to the part still drawn. `with_cell` is
+  unchanged; code assigning the field writes
+  `cells = Some(Rect::new(x, y, 1, 1))`.
 
 ### Fixed
 

@@ -1,4 +1,4 @@
-//! What a popover attaches to: a whole anchor, one cell of its content, and
+//! What a popover attaches to: a whole anchor, a rect of its content, and
 //! which camera it is placed against.
 
 use bevy_app::App;
@@ -153,6 +153,61 @@ fn a_cell_anchor_aligns_on_the_cell() {
         Rect::new(4, 4, 3, 2)
     );
     assert_eq!(aligned(&mut app, PopoverAlign::End), Rect::new(3, 4, 3, 2));
+}
+
+// A wide glyph's two cells: opening to its right clears the whole glyph
+// rather than overlapping its second half.
+const SPAN: Rect = Rect::new(3, 2, 2, 1);
+
+#[test]
+fn a_span_anchor_opens_past_its_last_column() {
+    let mut app = app();
+    let anchor = anchored(&mut app, FULL);
+    let popover = spawn_popover(
+        &mut app,
+        Popover::new(anchor, Size::new(4, 1))
+            .with_cells(SPAN)
+            .with_side(PopoverSide::Right),
+    );
+
+    app.update();
+
+    assert_eq!(placed(&app, popover), Rect::new(7, 3, 4, 1));
+}
+
+#[test]
+fn a_span_anchor_centers_on_the_whole_span() {
+    let mut app = app();
+    let anchor = anchored(&mut app, FULL);
+    let popover = spawn_popover(
+        &mut app,
+        Popover::new(anchor, Size::new(4, 2))
+            .with_cells(Rect::new(2, 2, 6, 1))
+            .with_align(PopoverAlign::Center),
+    );
+
+    app.update();
+
+    assert_eq!(placed(&app, popover), Rect::new(5, 4, 4, 2));
+}
+
+#[test]
+fn a_partly_scrolled_span_attaches_to_its_visible_part() {
+    let mut app = app();
+    let anchor = anchored(&mut app, FULL);
+    app.world_mut()
+        .entity_mut(anchor)
+        .insert(ScrollOffset(Position::new(3, 0)));
+    let popover = spawn_popover(
+        &mut app,
+        Popover::new(anchor, Size::new(4, 2))
+            .with_cells(Rect::new(1, 2, 4, 1))
+            .with_align(PopoverAlign::End),
+    );
+
+    app.update();
+
+    assert_eq!(placed(&app, popover), Rect::new(0, 4, 4, 2));
 }
 
 // The `None` path: naming no cell attaches to the whole area, as it always
