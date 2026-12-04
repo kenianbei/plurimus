@@ -25,6 +25,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to the row by the theme's overflow. It is never the value: a `TextMask` leaves
   it readable, and it is never copied or submitted. The bevy_ui node field is
   unchanged; it takes upstream's placeholder when bevy ships one.
+- **A pane draws the border its app chooses.** A `PaneBorder(BorderType)` on a
+  `Pane` sets its border - rounded, double, thick, any ratatui `BorderType` -
+  and a pane without one stays plain. The pane keeps its own stylist, so the
+  focus-within highlight and the title's fit are unchanged; matching an app's
+  rounded frame no longer means taking the pane's look with `StylistDisabled`.
 
 ### Changed
 
