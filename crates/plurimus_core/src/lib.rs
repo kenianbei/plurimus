@@ -54,7 +54,7 @@ pub use widget::placement::{
     ComputedUiCamera, Hidden, UiArea, UiCamera, UiStackIndex, local_area, resolve_area,
     resolve_camera,
 };
-pub use widget::raster::{ExtractedWidget, RasterDeferred, WidgetRasterize};
+pub use widget::raster::{ExtractedWidget, RasterDeferred};
 pub use widget::{TerminalWidget, UiWidget};
 
 use bevy_app::{App, Plugin, PreUpdate};
@@ -90,9 +90,6 @@ impl Plugin for CorePlugin {
         );
         sub_app::install(app);
         app.add_extract_systems(widget::raster::extract_widgets);
-        app.add_terminal_systems(
-            RasterizeSystems::Ui,
-            widget::raster::rasterize_widgets.in_set(WidgetRasterize),
-        );
+        app.add_terminal_systems(RasterizeSystems::Ui, widget::raster::rasterize_widgets);
     }
 }

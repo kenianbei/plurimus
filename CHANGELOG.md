@@ -77,13 +77,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     `UiWidget` requires, and `ExtractedWidget::order` and `with_order` are now
     `u32` positions. `ExtractedWidget::layer` and `with_layer` are removed,
     nothing being left to sort beneath a position: a pipeline drawing over a
-    widget spawns its `ExtractedWidget` at a higher position. `plurimus_ui`
-    writes it once a frame in the new `UiSystems::Stack` set in `PostUpdate`; a
-    system that sets a `ZIndex` or `GlobalZIndex` in `PostUpdate` orders itself
-    before that set to be drawn the same frame. A widget spawned after the set
-    has run holds position 0 until the next frame and draws beneath everything
-    for that one frame. On `plurimus_core` alone nothing writes the position, so
-    an app that wants an order there writes `UiStackIndex` itself.
+    widget spawns its `ExtractedWidget` at a higher position. The
+    `WidgetRasterize` set is removed with them, the one pass that ordered
+    against it being gone: what draws under every widget belongs in
+    `RasterizeSystems::World`, and anything else in the ui pass is an
+    `ExtractedWidget`. `plurimus_ui` writes it once a frame in the new
+    `UiSystems::Stack` set in `PostUpdate`; a system that sets a `ZIndex` or
+    `GlobalZIndex` in `PostUpdate` orders itself before that set to be drawn the
+    same frame. A widget spawned after the set has run holds position 0 until
+    the next frame and draws beneath everything for that one frame. On
+    `plurimus_core` alone nothing writes the position, so an app that wants an
+    order there writes `UiStackIndex` itself.
   - An opener pressed outside an open overlay is now picked over the nodes of
     every camera, as the barrier it stands in for is.
 - **Breaking: `ModalDismiss` says what sent it.** Its new `cause` is a
