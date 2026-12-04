@@ -9,8 +9,10 @@ use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::{Color, Modifier, Style};
 use plurimus_core::ratatui_core::text::Line;
 use plurimus_core::{CorePlugin, FrameBuffer, TerminalCamera, TerminalRenderApp, TerminalSize};
+use plurimus_core::{UiOrder, UiWidget};
 use plurimus_test::{character, press_key, set_focus};
 use plurimus_ui::{UiArea, UiTheme};
+use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
 use plurimus_widgets::{TextInput, TextMask, TextPlaceholder, WidgetsPlugin, text_field};
 
 const ACCENT: &str = "e\u{301}";
@@ -316,4 +318,16 @@ fn an_unfocused_placeholder_draws_no_caret() {
     let buffer = frame(&mut app);
     assert_eq!(text(&buffer), HINT);
     assert_eq!(reversed_columns(&buffer), Vec::<u16>::new());
+}
+
+#[test]
+fn a_placeholder_covers_what_is_beneath_its_row() {
+    let mut app = app();
+    app.world_mut().spawn((
+        UiWidget::new(Paragraph::new("#".repeat(usize::from(WIDTH)))),
+        UiArea::Fixed(Rect::new(0, 0, WIDTH, 1)),
+        UiOrder(-1),
+    ));
+    spawn_hinted(&mut app, "");
+    assert_eq!(text(&frame(&mut app)), HINT);
 }

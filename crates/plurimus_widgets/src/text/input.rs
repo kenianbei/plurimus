@@ -32,6 +32,7 @@ use plurimus_ui::{
     TextInputKeys, TextRow, UiTheme, WidgetCursor, first_bound,
 };
 use plurimus_ui::{StateQuery, Stylable, StylistCache, hashed_bits, observed};
+use ratatui_widgets::clear::Clear;
 
 /// A single-line editable text field. Edits mutate [`TextInput`] directly
 /// and emit [`ValueChange<String>`]: `is_final: false` per edit, `true`
@@ -263,6 +264,7 @@ struct PlaceholderRow {
 
 impl Widget for &PlaceholderRow {
     fn render(self, area: Rect, buffer: &mut Buffer) {
+        Clear.render(area, buffer);
         Widget::render(&self.hint, area, buffer);
         if let Some(caret) = self.caret {
             buffer.set_style(Rect::new(area.x, area.y, 1, 1).intersection(area), caret);
