@@ -9,12 +9,13 @@ use bevy_input::touch::TouchPhase;
 use bevy_input_focus::InputFocus;
 use bevy_input_focus::tab_navigation::TabIndex;
 use plurimus_core::ratatui_core::layout::{Position, Rect};
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiOrder};
+use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_term::MouseButton;
 use plurimus_test::{
     click, move_to, press_button_at, scroll_at, send_focus, send_press_at, set_focus,
     write_press_at, write_release_at,
 };
+use plurimus_ui::ZIndex;
 use plurimus_ui::bevy_picking::events::{PointerCancel, PointerPress};
 use plurimus_ui::bevy_picking::hover::PointerCaptureMap;
 use plurimus_ui::bevy_picking::pointer::{PointerAction, PointerId, PointerInput, PointerLocation};
@@ -136,7 +137,7 @@ fn a_tick_outside_every_open_overlay_dismisses() {
     let overlay = spawn_target(&mut app, NEIGHBOUR);
     app.world_mut()
         .entity_mut(overlay)
-        .insert((UiOrder(1), ModalOpen));
+        .insert((ZIndex(1), ModalOpen));
     app.add_observer(|dismiss: On<ModalDismiss>, mut commands: Commands| {
         commands.entity(dismiss.entity).remove::<ModalOpen>();
     });

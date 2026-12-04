@@ -12,7 +12,7 @@ use bevy_ecs::prelude::{Query, With, Without};
 use plurimus_core::ratatui_core::layout::Rect;
 
 use super::{TabBar, TabBarLook};
-use plurimus_core::{CameraViewports, ComputedUiCamera, UiArea, UiOrder, local_area};
+use plurimus_core::{CameraViewports, ComputedUiCamera, UiArea, local_area};
 use plurimus_ui::bevy_ui_widgets::{ControlOrientation, Tab, TabList};
 use plurimus_ui::{ComputedWidgetArea, UiLabel};
 
@@ -26,7 +26,6 @@ type Bars<'w, 's> = Query<
         Ref<'static, ComputedWidgetArea>,
         &'static ComputedUiCamera,
         (Ref<'static, TabBarLook>, Ref<'static, TabList>),
-        Option<Ref<'static, UiOrder>>,
         Ref<'static, Children>,
     ),
     (With<TabBar>, Without<Tab>),
@@ -39,16 +38,13 @@ type Items<'w, 's> = Query<
         Ref<'static, UiLabel>,
         &'static mut UiArea,
         &'static mut ComputedWidgetArea,
-        &'static mut UiOrder,
     ),
     With<Tab>,
 >;
 
-// Items draw one order above the bar, whatever the app gave it, so the
-// chrome never covers a label. A hidden bar's area is already zero, which
-// places its items nowhere.
+// A hidden bar's area is already zero, which places its items nowhere.
 pub(crate) fn place_tab_items(cameras: CameraViewports, bars: Bars, mut items: Items) {
-    for (bar_area, camera, (look, list), order, children) in &bars {
+    for (bar_area, camera, (look, list), children) in &bars {
         let relabelled = children
             .iter()
             .filter_map(|&child| items.get(child).ok())
@@ -56,13 +52,11 @@ pub(crate) fn place_tab_items(cameras: CameraViewports, bars: Bars, mut items: I
         let moved = bar_area.is_changed()
             || look.is_changed()
             || list.is_changed()
-            || children.is_changed()
-            || order.as_ref().is_some_and(Ref::is_changed);
+            || children.is_changed();
         if !moved && !relabelled {
             continue;
         }
         let viewport = cameras.of(camera.0);
-        let above = UiOrder(order.map_or(0, |order| order.0).saturating_add(1));
         let widths: Vec<u16> = children
             .iter()
             .filter_map(|&child| items.get(child).ok())
@@ -70,14 +64,13 @@ pub(crate) fn place_tab_items(cameras: CameraViewports, bars: Bars, mut items: I
             .collect();
         let mut rects = item_rects(&look, list.orientation, bar_area.0, &widths).into_iter();
         for &child in &*children {
-            let Ok((_, mut area, mut computed, mut item_order)) = items.get_mut(child) else {
+            let Ok((_, mut area, mut computed)) = items.get_mut(child) else {
                 continue;
             };
             let rect = rects.next().unwrap_or(Rect::ZERO);
             computed.set_if_neq(ComputedWidgetArea(rect));
             let local = viewport.map_or(rect, |viewport| local_area(rect, viewport));
             area.set_if_neq(UiArea::Fixed(local));
-            item_order.set_if_neq(above);
         }
     }
 }

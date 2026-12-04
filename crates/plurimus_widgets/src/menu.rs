@@ -29,7 +29,7 @@ use ratatui_widgets::clear::Clear;
 
 use crate::fitted::{FittedLabel, LabelFrame};
 use crate::popover::Popover;
-use plurimus_core::{Hidden, Propagate, UiOrder, UiWidget};
+use plurimus_core::{Hidden, Propagate, UiWidget};
 use plurimus_ui::bevy_ui_widgets::{
     MenuAction, MenuButton, MenuEvent, MenuFocusState, MenuItem, MenuPopup,
 };
@@ -53,9 +53,6 @@ pub fn menu_button(label: impl Into<Line<'static>>) -> impl Bundle {
 /// Hidden until its button opens it. A press on its frame keeps focus on
 /// the item that holds it rather than walking up to the button, whose focus
 /// would close the menu, and a wheel tick over it scrolls nothing beneath.
-///
-/// Its items draw one [`UiOrder`] above it, whatever order it is given, so
-/// lifting the popup lifts them with it.
 #[must_use]
 pub fn menu_popup(anchor: Entity) -> impl Bundle {
     (
@@ -80,7 +77,6 @@ pub fn menu_item(label: impl Into<Line<'static>>) -> impl Bundle {
         TabIndex(0),
         Hovered::default(),
         StylistCache::default(),
-        UiOrder::default(),
         UiWidget::default(),
     )
 }

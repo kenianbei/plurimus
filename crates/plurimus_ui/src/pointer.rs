@@ -30,7 +30,7 @@ use bevy_ui_widgets::{Button, Checkbox, MenuItem, RadioButton, Tab};
 use bevy_window::{Window, WindowFocused};
 use plurimus_core::ratatui_core::layout::Position;
 use plurimus_core::{
-    CellSize, ComputedUiCamera, DefaultCamera, ResolvedViewport, TerminalCamera, UiOrder,
+    CellSize, ComputedUiCamera, DefaultCamera, ResolvedViewport, TerminalCamera, UiStackIndex,
 };
 
 use crate::interaction::{
@@ -162,7 +162,7 @@ type Target = (
     Entity,
     &'static ComputedWidgetArea,
     &'static ComputedUiCamera,
-    Option<&'static UiOrder>,
+    &'static UiStackIndex,
 );
 
 type LiveToggle = (
@@ -193,7 +193,7 @@ impl Picking<'_, '_> {
             .toggles
             .iter()
             .filter(|(_, area, ..)| area.0.contains(at))
-            .max_by_key(|(entity, area, _, order)| z_order_key(*entity, *order, area.0));
+            .max_by_key(|(entity, area, _, index)| z_order_key(*entity, **index, area.0));
         let (entity, camera, order) = if let Some((entity, _, camera, _)) = toggle {
             let camera = camera.0?;
             let order = self
@@ -220,7 +220,7 @@ impl Picking<'_, '_> {
             .targets
             .iter()
             .filter(|(_, area, target, ..)| target.0 == Some(camera) && area.0.contains(at))
-            .map(|(entity, area, _, order)| (z_order_key(entity, order, area.0), entity))
+            .map(|(entity, area, _, index)| (z_order_key(entity, *index, area.0), entity))
             .collect();
         picks.sort_unstable_by_key(|(key, _)| core::cmp::Reverse(*key));
         picks

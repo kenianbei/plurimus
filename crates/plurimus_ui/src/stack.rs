@@ -1,21 +1,24 @@
 //! The one draw and pick order, built from the entity tree the way `bevy_ui`
 //! stacks a window.
 //!
-//! Every entity carrying a widget or a `bevy_ui` node takes part, with each
-//! ancestor above it; a node is whatever carries a [`ComputedNode`], which
-//! upstream's scrollbar thumb does without a `Node`. A root is an entity with no parent, or one carrying a
-//! [`GlobalZIndex`]; roots sort by global z, then [`ZIndex`], then spawn
-//! order. Each root's subtree follows it depth first, children by `ZIndex`
+//! Every entity carrying a [`UiStackIndex`] takes part - a widget, a
+//! widget's area, or a `bevy_ui` node, each of which requires one - with each
+//! ancestor above it. A node is whatever carries a [`ComputedNode`], which
+//! upstream's scrollbar thumb does without a `Node`. A root is an entity with
+//! no parent, or one carrying a [`GlobalZIndex`]; roots sort by global z,
+//! then [`ZIndex`], then spawn order. Each root's subtree follows it depth first, children by `ZIndex`
 //! and then child order, so a child stands over its parent and a later
 //! sibling over an earlier one. An ancestor that is neither node nor widget
 //! is still a level its children stack inside.
 
 use bevy_ecs::entity::{Entity, EntityHashSet};
 use bevy_ecs::hierarchy::{ChildOf, Children};
-use bevy_ecs::prelude::{DetectChangesMut, Has, Local, Or, Query, With};
+use bevy_ecs::prelude::{DetectChangesMut, Has, Local, Query, With};
 use bevy_ecs::system::SystemParam;
 use bevy_ui::{ComputedNode, GlobalZIndex, ZIndex};
 use plurimus_core::{UiStackIndex, UiWidget};
+
+use crate::interaction::ComputedWidgetArea;
 
 // An `Entity` orders by its bits, with a later index first; the index
 // itself orders roots the way they were spawned.
@@ -25,11 +28,11 @@ type Level = (Option<&'static GlobalZIndex>, Option<&'static ZIndex>);
 
 #[derive(SystemParam)]
 pub(crate) struct Tree<'w, 's> {
-    stacked: Query<'w, 's, Entity, Or<(With<UiWidget>, With<ComputedNode>)>>,
+    stacked: Query<'w, 's, Entity, With<UiStackIndex>>,
     parents: Query<'w, 's, &'static ChildOf>,
     children: Query<'w, 's, &'static Children>,
     levels: Query<'w, 's, Level>,
-    kinds: Query<'w, 's, (Has<ComputedNode>, Has<UiWidget>)>,
+    kinds: Query<'w, 's, (Has<ComputedNode>, Has<UiWidget>, Has<ComputedWidgetArea>)>,
 }
 
 #[derive(Default)]
@@ -69,10 +72,10 @@ pub(crate) fn compute_stack(
     let mut next = 0;
     for &(.., root) in roots.iter() {
         place_subtree(root, &tree, members, siblings, &mut |entity| {
-            let Ok((is_node, is_widget)) = tree.kinds.get(entity) else {
+            let Ok((is_node, draws, has_area)) = tree.kinds.get(entity) else {
                 return;
             };
-            next += u32::from(is_node) + u32::from(is_widget);
+            next += u32::from(is_node) + u32::from(draws || has_area);
             if let Ok(mut index) = indices.get_mut(entity) {
                 index.set_if_neq(UiStackIndex(next));
             }

@@ -11,9 +11,8 @@ use plurimus_test::{
     click, click_button, move_to, press_at, press_key, release_at, repeat_key, scroll_at,
     send_press_at, set_focus,
 };
-use plurimus_ui::{
-    InteractionDisabled, ScrollArea, ScrollOffset, Selected, UiArea, UiOrder, ValueChange,
-};
+use plurimus_ui::ZIndex;
+use plurimus_ui::{InteractionDisabled, ScrollArea, ScrollOffset, Selected, UiArea, ValueChange};
 use plurimus_widgets::{
     ActiveDescendant, ListItem, ReselectListRow, WidgetsPlugin, button, list_item, listbox,
     listbox_update_selection,
@@ -362,7 +361,7 @@ fn press_on_an_overlay_does_not_reach_the_listbox_beneath() {
     app.world_mut().spawn((
         button("ok"),
         UiArea::Fixed(Rect::new(0, 0, 12, 4)),
-        UiOrder(1),
+        ZIndex(1),
     ));
 
     press_at(&mut app, 2, 1);

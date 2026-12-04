@@ -21,7 +21,8 @@ use plurimus_core::ratatui_core::buffer::Buffer;
 use plurimus_core::ratatui_core::layout::{Position, Rect};
 use plurimus_core::ratatui_core::widgets::{StatefulWidget, Widget};
 use plurimus_core::{
-    ComputedUiCamera, Extract, ExtractedWidget, Hidden, TerminalWidget, UiArea, UiOrder, UiWidget,
+    ComputedUiCamera, Extract, ExtractedWidget, Hidden, TerminalWidget, UiArea, UiStackIndex,
+    UiWidget,
 };
 use tui_scrollview::{ScrollView, ScrollViewState};
 
@@ -129,7 +130,7 @@ pub(crate) fn extract_scrolled_widgets(
                 Entity,
                 &UiWidget,
                 &UiArea,
-                Option<&UiOrder>,
+                &UiStackIndex,
                 &ComputedUiCamera,
                 &ScrollArea,
                 &ScrollOffset,
@@ -149,7 +150,7 @@ pub(crate) fn extract_scrolled_widgets(
         });
         commands.spawn(
             ExtractedWidget::new(window, *area, source)
-                .with_order(order.map_or(0, |order| order.0))
+                .with_order(order.0)
                 .with_target(camera.0),
         );
     }

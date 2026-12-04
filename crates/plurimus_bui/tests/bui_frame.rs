@@ -5,11 +5,14 @@ use bevy_color::Color;
 use bevy_ecs::prelude::{ChildOf, Entity};
 use bevy_ui::widget::Text;
 use bevy_ui::{BackgroundColor, Node, UiRect, Val};
+use bevy_ui::{GlobalZIndex, ZIndex};
 use plurimus_bui::BuiPlugin;
 use plurimus_core::ratatui_core::buffer::Buffer;
+
+const LIFTED: GlobalZIndex = GlobalZIndex(1);
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::widgets::Widget;
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiArea, UiOrder, UiWidget};
+use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiArea, UiWidget};
 use plurimus_test::composed_frame;
 use plurimus_widgets::ratatui_widgets::block::Block;
 use plurimus_widgets::ratatui_widgets::clear::Clear;
@@ -36,7 +39,7 @@ fn app() -> App {
     app
 }
 
-fn frame(app: &mut App, order: UiOrder) -> Entity {
+fn frame(app: &mut App, order: GlobalZIndex) -> Entity {
     app.world_mut()
         .spawn((
             Node {
@@ -69,7 +72,7 @@ fn settle(app: &mut App) -> Vec<String> {
 #[test]
 fn a_text_inside_a_clearing_frame_draws_over_it() {
     let mut app = app();
-    let root = frame(&mut app, UiOrder::OVERLAY);
+    let root = frame(&mut app, LIFTED);
     app.world_mut()
         .spawn((row(), Text::new("hi"), ChildOf(root)));
 
@@ -81,13 +84,13 @@ fn a_text_inside_a_clearing_frame_draws_over_it() {
 #[test]
 fn a_widget_above_the_frame_still_covers_its_text() {
     let mut app = app();
-    let root = frame(&mut app, UiOrder(0));
+    let root = frame(&mut app, GlobalZIndex(0));
     app.world_mut()
         .spawn((row(), Text::new("hi"), ChildOf(root)));
     app.world_mut().spawn((
         UiWidget::new(Paragraph::new("XXXXXXXX")),
         UiArea::Fixed(Rect::new(0, 1, COLS, 1)),
-        UiOrder(1),
+        ZIndex(1),
     ));
 
     let lines = settle(&mut app);
@@ -98,13 +101,12 @@ fn a_widget_above_the_frame_still_covers_its_text() {
 #[test]
 fn a_widget_on_the_node_itself_keeps_covering_it() {
     let mut app = app();
-    let root = frame(&mut app, UiOrder::OVERLAY);
+    let root = frame(&mut app, LIFTED);
     app.world_mut().spawn((
         row(),
         Text::new("node"),
         UiWidget::new(Paragraph::new("wdgt")),
         UiArea::Fixed(Rect::new(1, 1, 4, 1)),
-        UiOrder(UiOrder::OVERLAY.0 + 1),
         ChildOf(root),
     ));
 
@@ -116,7 +118,7 @@ fn a_widget_on_the_node_itself_keeps_covering_it() {
 #[test]
 fn a_node_drawing_itself_is_not_lifted_over_its_frame() {
     let mut app = app();
-    let root = frame(&mut app, UiOrder::OVERLAY);
+    let root = frame(&mut app, LIFTED);
     app.world_mut().spawn((
         row(),
         Text::new("no"),
@@ -133,7 +135,7 @@ fn a_node_drawing_itself_is_not_lifted_over_its_frame() {
 #[test]
 fn framed_nodes_keep_their_stack_order() {
     let mut app = app();
-    let root = frame(&mut app, UiOrder::OVERLAY);
+    let root = frame(&mut app, LIFTED);
     let band = app
         .world_mut()
         .spawn((

@@ -28,10 +28,10 @@ use bevy_ecs::prelude::{Commands, Component, Entity, Has, On, Query, With, Witho
 use plurimus_core::ratatui_core::layout::{Position, Rect, Size};
 
 use plurimus_core::{
-    CameraViewports, ComputedUiCamera, Hidden, Propagate, UiArea, UiCamera, UiOrder, local_area,
+    CameraViewports, ComputedUiCamera, Hidden, Propagate, UiArea, UiCamera, local_area,
 };
 use plurimus_ui::bevy_picking::events::{PointerClick, PointerPress};
-use plurimus_ui::{ComputedWidgetArea, ScrollOffset};
+use plurimus_ui::{ComputedWidgetArea, GlobalZIndex, ScrollOffset};
 
 use rect::popover_rect;
 
@@ -95,7 +95,7 @@ pub enum PopoverAlign {
 /// from what it is a child of, it is no part of that entity, so a menu
 /// parented to its button does not press or activate the button.
 #[derive(Component, Debug, Clone, Copy)]
-#[require(UiOrder = UiOrder::OVERLAY)]
+#[require(GlobalZIndex = Popover::Z)]
 #[non_exhaustive]
 pub struct Popover {
     /// The widget this popover attaches to.
@@ -130,6 +130,11 @@ pub struct Popover {
 }
 
 impl Popover {
+    /// Where a popover stands in the stack unless given another
+    /// [`GlobalZIndex`]: over everything an app has not lifted higher,
+    /// whatever it is a child of.
+    pub const Z: GlobalZIndex = GlobalZIndex(i32::MAX / 2);
+
     /// A popover of `size` cells below `anchor`, leading edges aligned -
     /// the two [`Default`] placements.
     #[must_use]

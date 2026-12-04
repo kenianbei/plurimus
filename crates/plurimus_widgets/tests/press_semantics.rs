@@ -10,11 +10,12 @@ use bevy_input_focus::InputFocus;
 use bevy_input_focus::tab_navigation::TabGroup;
 use bevy_input_focus::tab_navigation::TabIndex;
 use plurimus_core::ratatui_core::layout::Rect;
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiOrder, UiWidget};
+use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiWidget};
 use plurimus_test::{click, move_to, press_at, press_key, release_at, set_focus};
 use plurimus_ui::bevy_picking::Pickable;
 use plurimus_ui::bevy_picking::events::{PointerClick, PointerDrag, PointerPress};
 use plurimus_ui::{Activate, Hovered, InteractionDisabled, PressFocusDisabled, Pressed, UiArea};
+use plurimus_ui::{GlobalZIndex, ZIndex};
 use plurimus_ui::{ModalDismiss, ModalOpen};
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
 use plurimus_widgets::{WidgetsPlugin, button, checkbox};
@@ -49,7 +50,7 @@ fn spawn_overlay(app: &mut App, area: Rect) -> Entity {
         .spawn((
             UiWidget::new(Paragraph::new("")),
             UiArea::Fixed(area),
-            UiOrder::OVERLAY,
+            GlobalZIndex(1),
             ModalOpen,
         ))
         .id();
@@ -71,12 +72,12 @@ fn spawn_widget(app: &mut App, area: Rect) -> Entity {
         .id()
 }
 
-// A band above `beneath`, so the cover wins arbitration outright rather
+// A z above `beneath`, so the cover wins arbitration outright rather
 // than by the entity tiebreak - the tests must prove absorption and
 // transparency, not tie direction.
 fn spawn_cover(app: &mut App, area: Rect) -> Entity {
     let cover = spawn_widget(app, area);
-    app.world_mut().entity_mut(cover).insert(UiOrder(1));
+    app.world_mut().entity_mut(cover).insert(ZIndex(1));
     cover
 }
 

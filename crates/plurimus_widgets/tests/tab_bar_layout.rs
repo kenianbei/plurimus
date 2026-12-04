@@ -5,8 +5,9 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::ChildOf;
 use plurimus_core::ratatui_core::layout::Rect;
-use plurimus_core::{CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize, UiOrder};
+use plurimus_core::{CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize};
 use plurimus_ui::{ComputedWidgetArea, UiArea, UiLabel};
+use plurimus_ui::{UiStackIndex, ZIndex};
 use plurimus_widgets::{ControlOrientation, TabBarLook, TabList, WidgetsPlugin, tab_bar, tab_item};
 
 fn app() -> App {
@@ -59,7 +60,7 @@ fn items_are_placed_along_the_bar_in_child_order() {
 }
 
 #[test]
-fn items_draw_one_order_above_their_bar() {
+fn items_stack_over_their_bar_wherever_it_is_lifted() {
     let mut app = app();
     let (bar, items) = spawn_bar(
         &mut app,
@@ -67,10 +68,13 @@ fn items_draw_one_order_above_their_bar() {
         TabBarLook::default(),
         &["Diary"],
     );
-    app.world_mut().entity_mut(bar).insert(UiOrder(5));
+    let neighbour = app.world_mut().spawn(tab_bar()).id();
+    app.world_mut().entity_mut(bar).insert(ZIndex(5));
     app.update();
 
-    assert_eq!(app.world().get::<UiOrder>(items[0]), Some(&UiOrder(6)));
+    let index = |entity| app.world().get::<UiStackIndex>(entity).copied();
+    assert!(index(neighbour) < index(bar));
+    assert!(index(bar) < index(items[0]));
 }
 
 #[test]

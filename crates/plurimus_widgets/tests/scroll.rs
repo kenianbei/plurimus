@@ -5,9 +5,9 @@ use bevy_ecs::prelude::{On, ResMut, Resource};
 use plurimus_core::ratatui_core::layout::{Position, Rect, Size};
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::{move_to, release_at, scroll_at, scroll_sideways, send_press_at};
+use plurimus_ui::ZIndex;
 use plurimus_ui::{
-    InteractionDisabled, ScrollArea, ScrollIntoView, ScrollOffset, UiArea, UiOrder, UiWidget,
-    ValueChange,
+    InteractionDisabled, ScrollArea, ScrollIntoView, ScrollOffset, UiArea, UiWidget, ValueChange,
 };
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
 use plurimus_widgets::{ControlOrientation, WidgetsPlugin, scrollbar, text_editor};
@@ -35,7 +35,7 @@ fn scroll_entity(app: &mut App, area: Rect, content: Size, order: i32) -> bevy_e
             UiWidget::new(Paragraph::new("content")),
             UiArea::Fixed(area),
             ScrollArea::new(content),
-            UiOrder(order),
+            ZIndex(order),
         ))
         .id()
 }
@@ -49,6 +49,7 @@ fn wheel_scrolls_topmost_area_one_cell() {
     let mut app = app();
     let bottom = scroll_entity(&mut app, Rect::new(0, 0, 10, 3), Size::new(10, 10), 0);
     let top = scroll_entity(&mut app, Rect::new(0, 0, 10, 3), Size::new(10, 10), 1);
+    app.update();
 
     scroll_at(&mut app, 5, 1, 1);
 
@@ -110,7 +111,7 @@ fn wheel_arbitrates_across_widget_families() {
     app.world_mut().spawn((
         text_editor("l1\nl2\nl3\nl4"),
         UiArea::Fixed(area),
-        UiOrder(1),
+        ZIndex(1),
     ));
     app.update();
 

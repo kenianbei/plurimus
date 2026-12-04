@@ -5,7 +5,7 @@ use bevy_transform::components::Transform;
 use plurimus::core::bevy_camera::Camera;
 use plurimus::core::ratatui_core::layout::Rect;
 use plurimus::core::{TerminalCamera, TerminalSize};
-use plurimus::ui::{UiArea, UiCamera, UiOrder, UiWidget};
+use plurimus::ui::{UiArea, UiCamera, UiWidget, ZIndex};
 use plurimus::widgets::ratatui_widgets::block::Block;
 use plurimus::widgets::ratatui_widgets::paragraph::Paragraph;
 use plurimus::widgets::{Activate, button};
@@ -56,7 +56,7 @@ fn spawn_panel(mut commands: Commands) {
     commands.spawn((
         UiWidget::new(Paragraph::new("")),
         UiArea::Fixed(PANEL_BODY),
-        UiOrder(1),
+        ZIndex(1),
         UiCamera(panel),
         PanelBody,
     ));
@@ -64,7 +64,7 @@ fn spawn_panel(mut commands: Commands) {
         .spawn((
             button("restart"),
             UiArea::Fixed(RESTART_BUTTON),
-            UiOrder(1),
+            ZIndex(1),
             UiCamera(panel),
         ))
         .observe(

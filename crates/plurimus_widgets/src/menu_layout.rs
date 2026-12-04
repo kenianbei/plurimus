@@ -8,11 +8,11 @@
 
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::hierarchy::Children;
-use bevy_ecs::prelude::{Mut, Query, With, Without};
+use bevy_ecs::prelude::{Query, With, Without};
 use plurimus_core::ratatui_core::layout::{Rect, Size};
 
 use crate::popover::Popover;
-use plurimus_core::{UiArea, UiOrder};
+use plurimus_core::UiArea;
 use plurimus_ui::ComputedWidgetArea;
 use plurimus_ui::UiLabel;
 use plurimus_ui::bevy_ui_widgets::{MenuItem, MenuPopup};
@@ -46,27 +46,20 @@ pub(crate) fn size_menu_popups(
 // propagates the camera its anchor gave it, so the hierarchy already says
 // where they draw.
 pub(crate) fn place_menu_items(
-    popups: Query<
-        (&UiArea, &ComputedWidgetArea, Option<&UiOrder>, &Children),
-        (With<MenuPopup>, Without<MenuItem>),
-    >,
-    mut items: Query<(&mut UiArea, &mut ComputedWidgetArea, Option<Mut<UiOrder>>), With<MenuItem>>,
+    popups: Query<(&UiArea, &ComputedWidgetArea, &Children), (With<MenuPopup>, Without<MenuItem>)>,
+    mut items: Query<(&mut UiArea, &mut ComputedWidgetArea), With<MenuItem>>,
 ) {
-    for (popup_area, popup_computed, popup_order, children) in &popups {
+    for (popup_area, popup_computed, children) in &popups {
         let UiArea::Fixed(local) = *popup_area else {
             continue;
         };
-        let above = UiOrder(popup_order.map_or(0, |order| order.0).saturating_add(1));
         let mut index = 0;
         for &child in children {
-            let Ok((mut area, mut computed, order)) = items.get_mut(child) else {
+            let Ok((mut area, mut computed)) = items.get_mut(child) else {
                 continue;
             };
             area.set_if_neq(UiArea::Fixed(inner_row(local, index)));
             computed.set_if_neq(ComputedWidgetArea(inner_row(popup_computed.0, index)));
-            if let Some(mut order) = order {
-                order.set_if_neq(above);
-            }
             index += 1;
         }
     }

@@ -29,7 +29,8 @@ use bevy_ui::{
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::Color as CellColor;
 use plurimus_core::{
-    CellSize, Extract, ExtractedWidget, MainEntity, ResolvedViewport, UiArea, UiOrder, UiWidget,
+    CellSize, Extract, ExtractedWidget, MainEntity, ResolvedViewport, UiArea, UiStackIndex,
+    UiWidget,
 };
 use plurimus_ui::TextRow;
 
@@ -121,7 +122,9 @@ pub(crate) fn extract_bui_nodes(
         }
     }
     for ((frame, camera), nodes) in groups {
-        let order = main_world.get::<UiOrder>(frame).map_or(0, |order| order.0);
+        let order = main_world
+            .get::<UiStackIndex>(frame)
+            .map_or(0, |index| index.0);
         commands.spawn(
             ExtractedWidget::new(Arc::new(FramedNodes { nodes, cell }), UiArea::Fill, frame)
                 .with_order(order)

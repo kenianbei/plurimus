@@ -20,7 +20,7 @@ use bevy_ecs::world::DeferredWorld;
 use bevy_picking::pointer::PointerInput;
 use plurimus_core::CellSize;
 use plurimus_core::ratatui_core::layout::{Position, Rect, Size};
-use plurimus_core::{RasterDeferred, UiOrder};
+use plurimus_core::{RasterDeferred, UiStackIndex};
 use tui_scrollview::ScrollbarVisibility;
 
 use crate::interaction::{ComputedDisabled, ComputedWidgetArea, Hovered, ValueChange, z_order_key};
@@ -219,7 +219,7 @@ type WheelTargetQuery<'w, 's> = Query<
     (
         Entity,
         &'static ComputedWidgetArea,
-        Option<&'static UiOrder>,
+        &'static UiStackIndex,
         Option<&'static ScrollArea>,
     ),
     (With<WheelReceptive>, Without<ComputedDisabled>),
@@ -240,7 +240,7 @@ fn wheel_target(
                 && consumes(*scroll, area.0, step)
                 && modal.admits(position, *entity)
         })
-        .max_by_key(|(entity, area, order, _)| z_order_key(*entity, *order, area.0))
+        .max_by_key(|(entity, area, index, _)| z_order_key(*entity, **index, area.0))
         .map(|(entity, ..)| entity)
 }
 

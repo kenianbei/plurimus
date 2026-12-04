@@ -11,7 +11,7 @@ use bevy_ecs::hierarchy::Children;
 use bevy_ecs::prelude::{Commands, Component, Has, Local, Query, With, Without};
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::{
-    CameraViewports, ComputedUiCamera, Hidden, UiArea, UiOrder, UiWidget, resolve_area,
+    CameraViewports, ComputedUiCamera, Hidden, UiArea, UiStackIndex, UiWidget, resolve_area,
 };
 
 pub use bevy_picking::hover::Hovered;
@@ -122,23 +122,19 @@ pub struct PressFocusDisabled;
 /// resolving one means knowing which camera it is local to, whether or not
 /// the entity draws anything of its own.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[require(ComputedUiCamera)]
+#[require(ComputedUiCamera, UiStackIndex)]
 pub struct ComputedWidgetArea(pub Rect);
 
-/// Arbitration key: highest band first, then the innermost (smallest)
-/// rect, then a stable tiebreak. Innermost-wins is what routes a tick to
-/// a nested scroller rather than its scrolling ancestor.
+/// Arbitration key: highest in the stack first. What is not stacked yet
+/// ties, and then the innermost (smallest) rect wins, then a stable
+/// tiebreak.
 pub(crate) fn z_order_key(
     entity: Entity,
-    order: Option<&UiOrder>,
+    index: UiStackIndex,
     area: Rect,
-) -> (i32, std::cmp::Reverse<u32>, Entity) {
+) -> (u32, std::cmp::Reverse<u32>, Entity) {
     let cells = u32::from(area.width) * u32::from(area.height);
-    (
-        order.map_or(0, |order| order.0),
-        std::cmp::Reverse(cells),
-        entity,
-    )
+    (index.0, std::cmp::Reverse(cells), entity)
 }
 
 pub(crate) fn attach_widget_areas(

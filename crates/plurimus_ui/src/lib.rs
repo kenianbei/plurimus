@@ -55,7 +55,7 @@ pub use keys::{KeyBinding, first_bound};
 pub use modal::{DismissCause, ModalDismiss, ModalOpen, ModalityToggle};
 pub use overflow::TextOverflow;
 pub use plurimus_core::{
-    Hidden, Propagate, TerminalWidget, UiArea, UiCamera, UiOrder, UiStackIndex, UiWidget,
+    Hidden, Propagate, TerminalWidget, UiArea, UiCamera, UiStackIndex, UiWidget,
 };
 pub use pointer::{click_cell, pointer_cell};
 pub use scroll::{
