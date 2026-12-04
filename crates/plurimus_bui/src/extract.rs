@@ -1,25 +1,18 @@
 //! Turning laid-out `bevy_ui` nodes into paint-ready cell commands.
 //!
-//! Each camera's node tree is walked once and every [`ComputedNode`] becomes
-//! a cell rect with its colors, gradients, shadows, corner glyphs and clip
+//! Every [`ComputedNode`] that paints becomes a cell rect with its colors, gradients, shadows, corner glyphs and clip
 //! already resolved, so the rasterizer only has to paint what it is handed.
-//! Paint order is `bevy_ui`'s own [`UiStack`], back to front, so what is
-//! drawn over what agrees with what is picked over what.
-//!
-//! A node beneath a widget in the tree is that widget's to frame: the nodes
-//! under one widget become one [`ExtractedWidget`] drawn directly after it.
-//! A node carrying a widget of its own is not lifted, its widget being what
-//! draws there.
+//! Paint order is the one stack nodes share with widgets, read from
+//! [`UiStack`] back to front: each run of nodes no widget stands between
+//! becomes one [`ExtractedWidget`] at its place in that order, so a node
+//! draws over the widgets beneath it in the stack and under those above.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use bevy_camera::visibility::InheritedVisibility;
 use bevy_color::ColorToPacked;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::hierarchy::ChildOf;
-use bevy_ecs::prelude::{Commands, Query, ResMut, Resource, With};
-use bevy_ecs::system::SystemParam;
+use bevy_ecs::prelude::Commands;
 use bevy_ecs::world::World;
 use bevy_math::Vec2;
 use bevy_ui::{
@@ -29,7 +22,7 @@ use bevy_ui::{
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::Color as CellColor;
 use plurimus_core::{
-    CellSize, Extract, ExtractedWidget, MainEntity, ResolvedViewport, UiArea, UiOrder, UiWidget,
+    CellSize, Extract, ExtractedWidget, ResolvedViewport, UiArea, UiStackIndex, UiWidget,
 };
 use plurimus_ui::TextRow;
 
@@ -37,22 +30,11 @@ use super::decorate::{
     Decoration, ValBasis, offset_and_inflate, resolve_gradients, resolve_shadows, rounded_corners,
 };
 use super::field::FieldRow;
-use super::rasterize::FramedNodes;
+use super::rasterize::NodeRun;
 use super::rect::{CellBox, clip_cells, node_boxes};
 use super::text::ResolvedText;
 
-/// The layer a frame's nodes draw at, above the frame's own widget at 0.
-const FRAMED_LAYER: u8 = 1;
-
-#[derive(Resource, Default)]
-pub(crate) struct ExtractedBuiNodes {
-    pub(crate) nodes: Vec<ExtractedBuiNode>,
-    /// The frame's [`CellSize`], for sampling pixel geometry at cell centers.
-    pub(crate) cell: Vec2,
-}
-
 pub(crate) struct ExtractedBuiNode {
-    pub(crate) camera: MainEntity,
     pub(crate) rect: CellBox,
     pub(crate) clip: Option<Rect>,
     pub(crate) background: Option<CellColor>,
@@ -61,6 +43,20 @@ pub(crate) struct ExtractedBuiNode {
     pub(crate) text: Option<TextRun>,
     pub(crate) field: Option<FieldRun>,
     pub(crate) decoration: Decoration,
+}
+
+impl ExtractedBuiNode {
+    // A node that only lays out its children would otherwise be extracted,
+    // sorted and walked every frame to write no cell.
+    const fn paints(&self) -> bool {
+        self.background.is_some()
+            || self.border.is_some()
+            || self.outline.is_some()
+            || self.text.is_some()
+            || self.field.is_some()
+            || !self.decoration.background_gradients.is_empty()
+            || !self.decoration.shadows.is_empty()
+    }
 }
 
 pub(crate) struct BorderSides {
@@ -88,70 +84,44 @@ pub(crate) struct TextRun {
     pub(crate) content: CellBox,
 }
 
-/// The main world as node extraction reads it: whole, for the per-node
-/// walk, and through the three queries that walk is framed by.
-#[derive(SystemParam)]
-pub(crate) struct MainNodes<'w, 's> {
-    world: Extract<'w, 's, &'static World>,
-    viewports: Extract<'w, 's, Query<'static, 'static, &'static ResolvedViewport>>,
-    parents: Extract<'w, 's, Query<'static, 'static, &'static ChildOf>>,
-    widgets: Extract<'w, 's, Query<'static, 'static, (), With<UiWidget>>>,
-}
-
-pub(crate) fn extract_bui_nodes(
-    main: MainNodes,
-    mut out: ResMut<ExtractedBuiNodes>,
-    mut commands: Commands,
-) {
-    let main_world: &World = &main.world;
-    out.nodes.clear();
-    out.cell = main_world.resource::<CellSize>().vec();
-    let cell = out.cell;
-    let stack = main_world.resource::<UiStack>();
-    // Keyed by camera too: a frame that is no node makes each child a root
-    // of its own, and two roots may name different cameras.
-    let mut groups: HashMap<(Entity, MainEntity), Vec<ExtractedBuiNode>> = HashMap::new();
-    for &entity in &stack.uinodes {
-        let Some(node) = convert(main_world, entity, &main.viewports, cell) else {
+pub(crate) fn extract_bui_nodes(world: Extract<&World>, mut commands: Commands) {
+    let world: &World = &world;
+    let cell = world.resource::<CellSize>().vec();
+    let stack = world.resource::<UiStack>();
+    // A slice is one camera's; a gap in positions inside it is a widget
+    // standing between two nodes.
+    let runs = stack.partition.iter().flat_map(|slice| {
+        stack.uinodes[slice.clone()].chunk_by(|&before, &after| {
+            node_position(world, before) + 1 == node_position(world, after)
+        })
+    });
+    for run in runs {
+        let nodes: Vec<_> = run
+            .iter()
+            .filter_map(|&entity| convert(world, entity, cell))
+            .collect();
+        let camera = world
+            .get::<ComputedUiTargetCamera>(run[0])
+            .and_then(ComputedUiTargetCamera::get);
+        if nodes.is_empty() || camera.is_none() {
             continue;
-        };
-        match frame_of(entity, &main.parents, &main.widgets) {
-            None => out.nodes.push(node),
-            Some(frame) => groups.entry((frame, node.camera)).or_default().push(node),
         }
-    }
-    for ((frame, camera), nodes) in groups {
-        let order = main_world.get::<UiOrder>(frame).map_or(0, |order| order.0);
         commands.spawn(
-            ExtractedWidget::new(Arc::new(FramedNodes { nodes, cell }), UiArea::Fill, frame)
-                .with_order(order)
-                .with_target(Some(camera.id()))
-                .with_layer(FRAMED_LAYER),
+            ExtractedWidget::new(Arc::new(NodeRun { nodes, cell }), UiArea::Fill, run[0])
+                .with_order(node_position(world, run[0]))
+                .with_target(camera),
         );
     }
 }
 
-/// The nearest strict ancestor of `entity` carrying a widget, unless
-/// `entity` carries one itself.
-fn frame_of(
-    entity: Entity,
-    parents: &Query<&ChildOf>,
-    widgets: &Query<(), With<UiWidget>>,
-) -> Option<Entity> {
-    if widgets.contains(entity) {
-        return None;
-    }
-    parents
-        .iter_ancestors(entity)
-        .find(|&ancestor| widgets.contains(ancestor))
+// An entity that is a widget too holds its widget's position, one above
+// its node's.
+fn node_position(world: &World, entity: Entity) -> u32 {
+    let index = world.get::<UiStackIndex>(entity).map_or(0, |index| index.0);
+    index.saturating_sub(u32::from(world.get::<UiWidget>(entity).is_some()))
 }
 
-fn convert(
-    world: &World,
-    entity: Entity,
-    viewports: &Query<&ResolvedViewport>,
-    cell: Vec2,
-) -> Option<ExtractedBuiNode> {
+fn convert(world: &World, entity: Entity, cell: Vec2) -> Option<ExtractedBuiNode> {
     if !world
         .get::<InheritedVisibility>(entity)
         .is_some_and(|visibility| visibility.get())
@@ -160,7 +130,7 @@ fn convert(
     }
     let computed = world.get::<ComputedNode>(entity)?;
     let camera = world.get::<ComputedUiTargetCamera>(entity)?.get()?;
-    let viewport = viewports.get(camera).ok()?.0;
+    let viewport = world.get::<ResolvedViewport>(camera)?.0;
     let transform = world.get::<UiGlobalTransform>(entity)?;
     let (rect, content) = node_boxes(computed, transform, viewport, cell);
     if rect.is_empty() {
@@ -187,8 +157,7 @@ fn convert(
         computed,
         !decoration.border_gradients.is_empty(),
     );
-    Some(ExtractedBuiNode {
-        camera: MainEntity::from(camera),
+    let node = ExtractedBuiNode {
         rect,
         clip,
         background,
@@ -200,7 +169,8 @@ fn convert(
             .and_then(|drawn| drawn.0.clone())
             .map(|row| FieldRun { row, content }),
         decoration,
-    })
+    };
+    node.paints().then_some(node)
 }
 
 fn outline_ring(
@@ -320,4 +290,18 @@ fn text_run(world: &World, entity: Entity, content: CellBox) -> Option<TextRun> 
         text: text.clone(),
         content,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_node_sits_one_below_the_widget_on_its_entity() {
+        let mut world = World::new();
+        let both = world.spawn((UiStackIndex(4), UiWidget::default())).id();
+        let node = world.spawn(UiStackIndex(4)).id();
+        assert_eq!(node_position(&world, both), 3);
+        assert_eq!(node_position(&world, node), 4);
+    }
 }

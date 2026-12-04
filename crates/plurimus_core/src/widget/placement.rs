@@ -5,8 +5,8 @@
 //! [`resolve_area`] is what performs that resolution, with [`local_area`]
 //! the way back for a crate holding a screen rect. A propagated
 //! [`UiCamera`] names the target camera, [`ComputedUiCamera`] is the one a
-//! widget actually draws on once the default has had its say, [`UiOrder`] sorts
-//! widgets within a camera, and a [`Propagate<Hidden>`](bevy_app::Propagate) takes a subtree out
+//! widget actually draws on once the default has had its say, [`UiStackIndex`]
+//! sorts widgets within a camera, and a [`Propagate<Hidden>`](bevy_app::Propagate) takes a subtree out
 //! of both drawing and interaction. Crates that place their own widgets read
 //! [`ComputedUiCamera`] and go through [`resolve_area`] instead of repeating
 //! the rules.
@@ -40,14 +40,15 @@ pub enum UiArea {
     Fixed(Rect),
 }
 
-/// Z-order within a camera; higher renders later, on top.
-#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct UiOrder(pub i32);
-
-impl UiOrder {
-    /// Reserved band for popups and other overlays, above app content.
-    pub const OVERLAY: Self = Self(i32::MAX / 2);
-}
+/// Where a widget sits in the one draw and pick order, lowest first.
+///
+/// `plurimus_ui` writes it once a frame from the entity tree, so read it
+/// rather than write it wherever that crate is installed. Zero is a widget
+/// not placed in the order yet - one spawned after it was built, or any
+/// widget where nothing builds it - which sorts beneath every placed one,
+/// equal positions falling back to the entity.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct UiStackIndex(pub u32);
 
 /// Present on every entity a [`Propagate<Hidden>`](bevy_app::Propagate) reaches - the entity
 /// carrying it and everything beneath through `ChildOf`: none of it is

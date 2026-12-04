@@ -6,9 +6,8 @@ use plurimus_core::ratatui_core::layout::{Position, Rect, Size};
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::composed_frame;
 use plurimus_ui::tui_scrollview::ScrollbarVisibility;
-use plurimus_ui::{
-    Hidden, Propagate, ScrollArea, ScrollOffset, UiArea, UiCamera, UiOrder, UiWidget,
-};
+use plurimus_ui::{GlobalZIndex, ZIndex};
+use plurimus_ui::{Hidden, Propagate, ScrollArea, ScrollOffset, UiArea, UiCamera, UiWidget};
 use plurimus_widgets::{ControlOrientation, Popover, WidgetsPlugin, scrollbar};
 use ratatui_widgets::list::{List, ListState};
 use ratatui_widgets::paragraph::Paragraph;
@@ -40,9 +39,9 @@ fn z_order_beats_spawn_order() {
     let mut app = app(6, 1);
     app.world_mut().spawn(TerminalCamera::default());
     app.world_mut()
-        .spawn((UiWidget::new(Paragraph::new("TOPTOP")), UiOrder(1)));
+        .spawn((UiWidget::new(Paragraph::new("TOPTOP")), ZIndex(1)));
     app.world_mut()
-        .spawn((UiWidget::new(Paragraph::new("bottom")), UiOrder(0)));
+        .spawn((UiWidget::new(Paragraph::new("bottom")), ZIndex(0)));
 
     app.update();
 
@@ -113,7 +112,7 @@ fn popover_renders_anchored_with_overlay_order() {
 
     app.update();
 
-    assert_eq!(app.world().get::<UiOrder>(popover), Some(&UiOrder::OVERLAY));
+    assert_eq!(app.world().get::<GlobalZIndex>(popover), Some(&Popover::Z));
     insta::assert_snapshot!(composed_frame(&app));
 }
 

@@ -23,8 +23,10 @@
 //! its look from the app's theme rather than owning one, so widgets from
 //! different crates restyle together.
 
+mod cancel;
 mod cursor;
 mod focus;
+mod hits;
 mod interaction;
 mod keys;
 mod modal;
@@ -33,6 +35,7 @@ mod overflow;
 mod pointer;
 mod scroll;
 mod scrolled;
+mod stack;
 mod stylist;
 mod text;
 mod theme;
@@ -43,6 +46,7 @@ pub use bevy_ui_widgets;
 pub use tui_scrollview;
 
 pub use bevy_input::keyboard::Key;
+pub use bevy_ui::{GlobalZIndex, ZIndex};
 pub use cursor::WidgetCursor;
 pub use interaction::{Activate, ValueChange};
 pub use interaction::{
@@ -52,7 +56,9 @@ pub use interaction::{
 pub use keys::{KeyBinding, first_bound};
 pub use modal::{DismissCause, ModalDismiss, ModalOpen, ModalityToggle};
 pub use overflow::TextOverflow;
-pub use plurimus_core::{Hidden, Propagate, TerminalWidget, UiArea, UiCamera, UiOrder, UiWidget};
+pub use plurimus_core::{
+    Hidden, Propagate, TerminalWidget, UiArea, UiCamera, UiStackIndex, UiWidget,
+};
 pub use pointer::{click_cell, pointer_cell};
 pub use scroll::{
     ScrollArea, ScrollBy, ScrollIntoView, ScrollOffset, WheelReceptive, apply_offset, content_cell,
@@ -69,13 +75,13 @@ pub use text::{
 };
 pub use theme::{InteractionState, StylistDisabled, UiStyle, UiTheme};
 
-use bevy_app::{App, First, Last, Plugin, PluginGroup, PreUpdate, Startup};
+use bevy_app::{App, First, Last, Plugin, PluginGroup, PostUpdate, PreUpdate, Startup};
 use bevy_ecs::prelude::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
 use bevy_input_focus::pointer_focus::PointerFocusPlugin;
 use bevy_picking::input::{PointerInputPlugin, PointerInputSettings};
 use bevy_picking::{InteractionPlugin, PickingPlugin, PickingSystems};
-use bevy_ui::UiScale;
+use bevy_ui::{ComputedNode, UiScale};
 use bevy_ui_widgets::{ButtonPlugin, TextInputPlugin, UiWidgetsPlugins};
 use plurimus_core::{CameraSystems, TerminalRenderApp, TerminalRenderAppExt};
 use plurimus_term::InputSystems;
@@ -112,6 +118,11 @@ pub enum UiSystems {
     /// places areas or sizes content after `Areas` orders that work before
     /// this.
     Settle,
+    /// Every widget's and node's [`UiStackIndex`] is written from the entity
+    /// tree; in `PostUpdate`, unlike the rest. A system that writes a
+    /// [`ZIndex`] or a [`GlobalZIndex`] in `PostUpdate` orders itself before
+    /// this to be drawn the same frame.
+    Stack,
 }
 
 /// Rasterizes widget entities into terminal camera buffers and drives
@@ -156,6 +167,7 @@ impl Plugin for UiPlugin {
         add_upstream_widgets(app);
         app.init_resource::<UiTheme>();
         app.init_resource::<pointer::DeferredCancel>();
+        app.init_resource::<hits::NodeBlockers>();
         add_schedule(app);
         app.add_observer(pointer::capture_press);
         app.add_observer(pointer::release_press);
@@ -220,13 +232,16 @@ fn add_schedule(app: &mut App) {
                 .in_set(UiSystems::Areas),
             interaction::propagate_disabled.in_set(UiSystems::Areas),
             scroll::settle_scroll_offsets.in_set(UiSystems::Settle),
-            pointer::pick_widgets.in_set(PickingSystems::Backend),
-            pointer::confine_hits
+            // The widget backend runs after the pass that ranks every other
+            // backend's hits, so that pass reads none of its own.
+            (hits::confine_hits, pointer::pick_widgets)
+                .chain()
                 .after(PickingSystems::Backend)
                 .before(PickingSystems::Hover),
             // After picking's input, before the hover pass releases the
             // capture it reads.
-            pointer::cancel_gestures
+            (cancel::cancel_orphaned_press, cancel::cancel_gestures)
+                .chain()
                 .after(PickingSystems::ProcessInput)
                 .before(PickingSystems::Hover),
             (nav::build_navigation_map, scroll::route_wheel).in_set(UiSystems::Route),
@@ -236,4 +251,6 @@ fn add_schedule(app: &mut App) {
     // in focus dispatch, a stylist in Update, a node field placed after
     // layout - and still before the sub-app extracts it.
     app.add_systems(Last, cursor::sync_terminal_cursor);
+    app.register_required_components::<ComputedNode, UiStackIndex>();
+    app.add_systems(PostUpdate, stack::compute_stack.in_set(UiSystems::Stack));
 }

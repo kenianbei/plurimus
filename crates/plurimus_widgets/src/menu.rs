@@ -29,15 +29,12 @@ use ratatui_widgets::clear::Clear;
 
 use crate::fitted::{FittedLabel, LabelFrame};
 use crate::popover::Popover;
-use plurimus_core::{Hidden, Propagate, UiOrder, UiWidget};
+use plurimus_core::{Hidden, Propagate, UiWidget};
 use plurimus_ui::bevy_ui_widgets::{
     MenuAction, MenuButton, MenuEvent, MenuFocusState, MenuItem, MenuPopup,
 };
 use plurimus_ui::{Hovered, PressFocusDisabled, UiLabel, UiStyle, UiTheme, WheelReceptive};
 use plurimus_ui::{InteractionState, LabeledQuery, Stylable, StylistCache, restyle};
-
-/// Items render above the popup frame.
-const ITEM_ORDER: UiOrder = UiOrder(UiOrder::OVERLAY.0 + 1);
 
 /// Spawn bundle for a menu button; parent its [`menu_popup`] to it.
 pub fn menu_button(label: impl Into<Line<'static>>) -> impl Bundle {
@@ -80,7 +77,6 @@ pub fn menu_item(label: impl Into<Line<'static>>) -> impl Bundle {
         TabIndex(0),
         Hovered::default(),
         StylistCache::default(),
-        ITEM_ORDER,
         UiWidget::default(),
     )
 }

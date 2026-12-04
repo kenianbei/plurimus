@@ -359,3 +359,32 @@ fn an_em_and_a_rem_are_each_one_cell() {
     let rect = app.world().get::<ComputedNodeRect>(node).unwrap().rect;
     assert_eq!((rect.width, rect.height), (2, 3));
 }
+
+#[test]
+fn a_stack_slice_holds_nodes_of_one_camera() {
+    let mut app = app(12, 2);
+    let right_camera = app
+        .world_mut()
+        .spawn((
+            TerminalCamera::Fixed(plurimus_core::ratatui_core::layout::Rect::new(6, 0, 6, 2)),
+            Camera {
+                order: 1,
+                ..Camera::default()
+            },
+        ))
+        .id();
+    let world = app.world_mut();
+    let left = world.spawn(Node::default()).id();
+    let right = world
+        .spawn((Node::default(), bevy_ui::UiTargetCamera(right_camera)))
+        .id();
+    let child = world.spawn((Node::default(), ChildOf(right))).id();
+    let left_again = world.spawn(Node::default()).id();
+
+    app.update();
+    app.update();
+
+    let stack = app.world().resource::<bevy_ui::UiStack>();
+    assert_eq!(stack.uinodes, [left, right, child, left_again]);
+    assert_eq!(stack.partition, [0..1, 1..3, 3..4]);
+}

@@ -51,7 +51,8 @@ pub use sub_app::{
 };
 pub use viewport::{CameraSystems, CameraViewports, Edge, ResolvedViewport};
 pub use widget::placement::{
-    ComputedUiCamera, Hidden, UiArea, UiCamera, UiOrder, local_area, resolve_area, resolve_camera,
+    ComputedUiCamera, Hidden, UiArea, UiCamera, UiStackIndex, local_area, resolve_area,
+    resolve_camera,
 };
 pub use widget::raster::{ExtractedWidget, RasterDeferred, WidgetRasterize};
 pub use widget::{TerminalWidget, UiWidget};

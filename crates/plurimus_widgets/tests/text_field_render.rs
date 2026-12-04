@@ -4,13 +4,14 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_input::keyboard::Key;
 use bevy_input_focus::InputFocus;
+use plurimus_core::UiWidget;
 use plurimus_core::ratatui_core::buffer::Buffer;
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::{Color, Modifier, Style};
 use plurimus_core::ratatui_core::text::Line;
 use plurimus_core::{CorePlugin, FrameBuffer, TerminalCamera, TerminalRenderApp, TerminalSize};
-use plurimus_core::{UiOrder, UiWidget};
 use plurimus_test::{character, press_key, set_focus};
+use plurimus_ui::ZIndex;
 use plurimus_ui::{UiArea, UiTheme};
 use plurimus_widgets::ratatui_widgets::paragraph::Paragraph;
 use plurimus_widgets::{TextInput, TextMask, TextPlaceholder, WidgetsPlugin, text_field};
@@ -326,7 +327,7 @@ fn a_placeholder_covers_what_is_beneath_its_row() {
     app.world_mut().spawn((
         UiWidget::new(Paragraph::new("#".repeat(usize::from(WIDTH)))),
         UiArea::Fixed(Rect::new(0, 0, WIDTH, 1)),
-        UiOrder(-1),
+        ZIndex(-1),
     ));
     spawn_hinted(&mut app, "");
     assert_eq!(text(&frame(&mut app)), HINT);

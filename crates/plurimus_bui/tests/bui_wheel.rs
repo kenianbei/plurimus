@@ -106,7 +106,59 @@ fn a_widget_stacked_over_a_node_takes_the_tick_alone() {
         app.world().get::<ScrollOffset>(widget).unwrap().0,
         Position::new(0, 1)
     );
-    assert_eq!(scrolled(&app, node), Vec2::ZERO, "bui sits below widgets");
+    assert_eq!(scrolled(&app, node), Vec2::ZERO, "the later root is over");
+}
+
+#[test]
+fn a_node_stacked_over_a_receptive_widget_takes_the_tick_alone() {
+    let mut app = app();
+    let widget = app
+        .world_mut()
+        .spawn((
+            UiWidget::new(Paragraph::new("under")),
+            UiArea::Fixed(Rect::new(0, 0, 8, 3)),
+            ScrollArea::new(Size::new(8, 30)),
+        ))
+        .id();
+    let node = spawn_node(&mut app, Overflow::scroll_y(), (8.0, 3.0));
+    settle(&mut app);
+
+    scroll_at(&mut app, 2, 1, 1);
+
+    assert_eq!(scrolled(&app, node).y, 1.0);
+    assert_eq!(
+        app.world().get::<ScrollOffset>(widget).unwrap().0,
+        Position::new(0, 0),
+        "the node blocks the widget beneath it"
+    );
+}
+
+#[test]
+fn a_tick_over_a_receptive_widgets_own_label_scrolls_the_widget() {
+    let mut app = app();
+    let widget = app
+        .world_mut()
+        .spawn((
+            Node {
+                width: Val::Px(8.0),
+                height: Val::Px(3.0),
+                ..Node::default()
+            },
+            UiWidget::new(Paragraph::new("")),
+            UiArea::Fixed(Rect::new(0, 0, 8, 3)),
+            ScrollArea::new(Size::new(8, 30)),
+        ))
+        .id();
+    app.world_mut()
+        .spawn((Text::from("label"), ChildOf(widget)));
+    settle(&mut app);
+
+    scroll_at(&mut app, 2, 0, 1);
+
+    assert_eq!(
+        app.world().get::<ScrollOffset>(widget).unwrap().0,
+        Position::new(0, 1)
+    );
 }
 
 /// An open overlay over `area`, itself a node, as a form built of nodes is.

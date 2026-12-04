@@ -7,8 +7,8 @@
 //! buffer. A widget marked [`RasterDeferred`] opts out of this extraction
 //! because another pipeline owns its drawing - that pipeline spawns its own
 //! [`ExtractedWidget`], which is what keeps a deferred widget in the same
-//! z-order as everything else, and a pipeline drawing what a widget frames
-//! spawns one at the same source and a higher layer, directly after it.
+//! z-order as everything else, and a pipeline drawing over a widget spawns
+//! one at the same order and source and a higher layer, directly after it.
 
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ use bevy_ecs::prelude::{Commands, Component, Entity, Query, Res, Without};
 use bevy_ecs::schedule::SystemSet;
 use bevy_extract::{Extract, MainEntity, TemporaryEntity};
 
-use super::placement::{ComputedUiCamera, Hidden, UiArea, UiOrder, resolve_area};
+use super::placement::{ComputedUiCamera, Hidden, UiArea, UiStackIndex, resolve_area};
 use super::{TerminalWidget, UiWidget};
 use crate::TerminalRenderApp;
 use crate::camera::{CameraBuffer, DefaultCamera, camera_buffer_mut};
@@ -49,8 +49,9 @@ pub struct ExtractedWidget {
     pub widget: Arc<dyn TerminalWidget>,
     /// Camera-local placement.
     pub area: UiArea,
-    /// Z-order; higher renders later, on top.
-    pub order: i32,
+    /// Position in the draw order, a [`UiStackIndex`]; higher renders
+    /// later, on top.
+    pub order: u32,
     /// The main-world widget entity, tie-breaking equal orders.
     pub source: MainEntity,
     /// Sub-order among what shares `source`: the widget itself is 0, and
@@ -82,9 +83,9 @@ impl ExtractedWidget {
         self
     }
 
-    /// Sets the z-order; higher renders later, on top.
+    /// Sets the position in the draw order; higher renders later, on top.
     #[must_use]
-    pub const fn with_order(mut self, order: i32) -> Self {
+    pub const fn with_order(mut self, order: u32) -> Self {
         self.order = order;
         self
     }
@@ -101,13 +102,7 @@ impl ExtractedWidget {
 pub(crate) fn extract_widgets(
     widgets: Extract<
         Query<
-            (
-                Entity,
-                &UiWidget,
-                &UiArea,
-                Option<&UiOrder>,
-                &ComputedUiCamera,
-            ),
+            (Entity, &UiWidget, &UiArea, &UiStackIndex, &ComputedUiCamera),
             (Without<Hidden>, Without<RasterDeferred>),
         >,
     >,
@@ -117,7 +112,7 @@ pub(crate) fn extract_widgets(
         commands.spawn(ExtractedWidget {
             widget: widget.content(),
             area: *area,
-            order: order.map_or(0, |order| order.0),
+            order: order.0,
             source: MainEntity::from(source),
             layer: 0,
             target: camera.0.map(MainEntity::from),

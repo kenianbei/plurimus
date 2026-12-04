@@ -12,10 +12,9 @@ use bevy_ecs::hierarchy::{ChildOf, Children};
 use bevy_ecs::prelude::{Commands, Component, Has, On, Query, ResMut, Resource, With};
 use bevy_input_focus::tab_navigation::TabIndex;
 use plurimus_core::ratatui_core::layout::{Position, Rect, Size};
-use plurimus_core::{
-    CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize, UiOrder, UiWidget,
-};
+use plurimus_core::{CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize, UiWidget};
 use plurimus_test::{click, scroll_at, write_press_at, write_release_at, write_scroll_at};
+use plurimus_ui::GlobalZIndex;
 use plurimus_ui::bevy_input_focus::InputFocus;
 use plurimus_ui::bevy_picking::events::PointerPress;
 use plurimus_ui::{
@@ -113,7 +112,7 @@ fn spawn_menu_at(app: &mut App, button_area: Rect) -> Entity {
         .spawn((
             UiWidget::new(Paragraph::new("")),
             UiArea::Fixed(frame),
-            UiOrder::OVERLAY,
+            GlobalZIndex(1),
             Propagate(Hidden),
             ChildOf(button),
         ))
@@ -122,7 +121,6 @@ fn spawn_menu_at(app: &mut App, button_area: Rect) -> Entity {
         world.spawn((
             UiWidget::new(Paragraph::new("row")),
             UiArea::Fixed(Rect::new(frame.x + 1, frame.y + row, frame.width - 2, 1)),
-            UiOrder(UiOrder::OVERLAY.0 + 1),
             Hovered::default(),
             ChildOf(popup),
         ));

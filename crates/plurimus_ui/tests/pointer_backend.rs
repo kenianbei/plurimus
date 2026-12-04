@@ -1,20 +1,26 @@
 //! The picking backend and the pointer behind it, driven headlessly: what a
 //! press does to the frame's batch, to focus, and to an open overlay.
 
-use bevy_app::App;
+use bevy_app::{App, PreUpdate};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{Commands, On, ResMut, Resource};
+use bevy_ecs::prelude::{
+    Commands, IntoScheduleConfigs, MessageReader, MessageWriter, On, Res, ResMut, Resource,
+};
 use bevy_input::mouse::MouseScrollUnit;
 use bevy_input::touch::TouchPhase;
 use bevy_input_focus::InputFocus;
 use bevy_input_focus::tab_navigation::TabIndex;
+use bevy_ui::ComputedNode;
 use plurimus_core::ratatui_core::layout::{Position, Rect};
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize, UiOrder};
+use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_term::MouseButton;
 use plurimus_test::{
     click, move_to, press_button_at, scroll_at, send_focus, send_press_at, set_focus,
     write_press_at, write_release_at,
 };
+use plurimus_ui::ZIndex;
+use plurimus_ui::bevy_picking::PickingSystems;
+use plurimus_ui::bevy_picking::backend::{HitData, PointerHits};
 use plurimus_ui::bevy_picking::events::{PointerCancel, PointerPress};
 use plurimus_ui::bevy_picking::hover::PointerCaptureMap;
 use plurimus_ui::bevy_picking::pointer::{PointerAction, PointerId, PointerInput, PointerLocation};
@@ -136,7 +142,7 @@ fn a_tick_outside_every_open_overlay_dismisses() {
     let overlay = spawn_target(&mut app, NEIGHBOUR);
     app.world_mut()
         .entity_mut(overlay)
-        .insert((UiOrder(1), ModalOpen));
+        .insert((ZIndex(1), ModalOpen));
     app.add_observer(|dismiss: On<ModalDismiss>, mut commands: Commands| {
         commands.entity(dismiss.entity).remove::<ModalOpen>();
     });
@@ -224,4 +230,62 @@ fn a_secondary_press_outside_an_open_overlay_dismisses_it() {
 
     assert!(!app.world().entity(overlay).contains::<ModalOpen>());
     assert_eq!(dismissals(&app), [DismissCause::Press]);
+}
+
+#[derive(Resource, Default)]
+struct NodeHit {
+    report: Option<(Entity, Entity)>,
+    depth: Option<f32>,
+}
+
+const WINDOW_DEPTH: f32 = 7.0;
+
+fn report_node_hit(hit: Res<NodeHit>, mut hits: MessageWriter<PointerHits>) {
+    if let Some((node, camera)) = hit.report {
+        let reported = HitData::new(camera, WINDOW_DEPTH, None, None);
+        hits.write(PointerHits::new(
+            PointerId::Mouse,
+            vec![(node, reported)],
+            0.5,
+        ));
+    }
+}
+
+fn read_node_hit(mut hit: ResMut<NodeHit>, mut hits: MessageReader<PointerHits>) {
+    let node = hit.report.map(|(node, _)| node);
+    for pointer_hits in hits.read() {
+        for (entity, picked) in &pointer_hits.picks {
+            if Some(*entity) == node {
+                hit.depth = Some(picked.depth);
+            }
+        }
+    }
+}
+
+fn node_hit_depth(on_terminal_camera: bool) -> f32 {
+    let mut app = app();
+    app.init_resource::<NodeHit>();
+    app.add_systems(
+        PreUpdate,
+        (
+            report_node_hit.in_set(PickingSystems::Backend),
+            read_node_hit.in_set(PickingSystems::Hover),
+        ),
+    );
+    let camera = if on_terminal_camera {
+        app.world_mut().spawn(TerminalCamera::default()).id()
+    } else {
+        app.world_mut().spawn_empty().id()
+    };
+    let node = app.world_mut().spawn(ComputedNode::default()).id();
+    app.update();
+    app.world_mut().resource_mut::<NodeHit>().report = Some((node, camera));
+    app.update();
+    app.world().resource::<NodeHit>().depth.unwrap()
+}
+
+#[test]
+fn a_node_hit_is_ranked_by_the_stack_only_on_a_terminal_camera() {
+    assert!(node_hit_depth(true) < 0.0);
+    assert_eq!(node_hit_depth(false), WINDOW_DEPTH);
 }

@@ -7,7 +7,7 @@
 //! `Visibility` is propagated here, since `bevy_camera`'s propagation is not
 //! installed.
 //!
-//! Computed nodes rasterize beneath every widget and are picked by
+//! Computed nodes rasterize in the one stack they share with widgets and are picked by
 //! `bevy_picking` through `bevy_ui`'s own backend, on the mouse pointer the
 //! terminal backend reports to `bevy_picking`, so the upstream
 //! `bevy_ui_widgets` run on them unchanged - all but `TextInputPlugin`,
@@ -48,8 +48,7 @@
 //! A tree shared with a windowed build of the same app keeps these to each
 //! target: arrow-key navigation, which `plurimus_ui` builds
 //! from widget areas here and nothing builds for nodes on a window; focus
-//! restored when an upstream dialog closes, which neither target does; and
-//! hover on a node beneath a plurimus widget, which the widget blocks.
+//! restored when an upstream dialog closes, which neither target does.
 
 mod camera;
 mod decorate;
@@ -77,7 +76,7 @@ use bevy_ui::update::{propagate_ui_target_cameras, update_clipping_system};
 use bevy_ui::{
     ComputedUiRenderTargetInfo, ComputedUiTargetCamera, Node, UiStack, UiSystems, ui_layout_system,
 };
-use plurimus_core::{CellSize, RasterizeSystems, TerminalRenderApp, TerminalRenderAppExt};
+use plurimus_core::{CellSize, TerminalRenderAppExt};
 use plurimus_ui::UiPlugin;
 
 /// Runs `bevy_ui`'s layout and picking against terminal cameras, at
@@ -112,6 +111,7 @@ impl Plugin for BuiPlugin {
             )
                 .chain(),
         );
+        configure_stack(app);
         register_propagation(app);
         app.add_systems(
             PostUpdate,
@@ -130,18 +130,25 @@ impl Plugin for BuiPlugin {
                 )
                     .in_set(UiSystems::Content),
                 ui_layout_system.in_set(UiSystems::Layout),
-                stack::compute_ui_stack.in_set(UiSystems::Stack),
                 (update_clipping_system, rect::compute_node_rects).in_set(UiSystems::PostLayout),
             ),
         );
-        app.sub_app_mut(TerminalRenderApp)
-            .init_resource::<extract::ExtractedBuiNodes>();
         app.add_extract_systems(extract::extract_bui_nodes);
-        app.add_terminal_systems(
-            RasterizeSystems::Ui,
-            rasterize::rasterize_bui.before(plurimus_core::WidgetRasterize),
-        );
     }
+}
+
+// The one order is `plurimus_ui`'s, built where upstream builds its own.
+fn configure_stack(app: &mut App) {
+    app.configure_sets(
+        PostUpdate,
+        plurimus_ui::UiSystems::Stack.in_set(UiSystems::Stack),
+    );
+    app.add_systems(
+        PostUpdate,
+        stack::fill_ui_stack
+            .in_set(UiSystems::Stack)
+            .after(plurimus_ui::UiSystems::Stack),
+    );
 }
 
 // `plurimus_ui` installs picking, its pointer and upstream's widget

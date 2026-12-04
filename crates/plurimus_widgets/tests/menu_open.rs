@@ -3,15 +3,15 @@
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::hierarchy::ChildOf;
+use bevy_ecs::hierarchy::{ChildOf, Children};
 use bevy_ecs::prelude::{On, ResMut, Resource};
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::{CorePlugin, Hidden, Propagate, TerminalCamera, TerminalSize};
 use plurimus_test::{
     click, composed_frame, move_to, press_at, release_at, write_press_at, write_release_at,
 };
-use plurimus_ui::UiArea;
-use plurimus_widgets::{Activate, WidgetsPlugin, menu_button, menu_item, menu_popup};
+use plurimus_ui::{GlobalZIndex, UiArea, UiStackIndex};
+use plurimus_widgets::{Activate, Popover, WidgetsPlugin, menu_button, menu_item, menu_popup};
 
 #[derive(Resource, Default)]
 struct Activations(usize);
@@ -126,4 +126,51 @@ fn a_deferred_batch_with_a_second_flip_converges() {
         app.update();
     }
     assert!(is_open(&app, &menu), "the trailing click reopened the menu");
+}
+
+const LIFTED: GlobalZIndex = GlobalZIndex(Popover::Z.0 + 30);
+
+fn stack_index(app: &App, entity: Entity) -> UiStackIndex {
+    *app.world().get::<UiStackIndex>(entity).expect("stacked")
+}
+
+fn item_of(app: &App, menu: &Menu) -> Entity {
+    app.world()
+        .entity(menu.popup)
+        .get::<Children>()
+        .expect("one item")[0]
+}
+
+fn shows_item(app: &App) -> bool {
+    composed_frame(app).contains("│ Open │")
+}
+
+#[test]
+fn a_lifted_popup_draws_and_routes_its_items_above_it() {
+    let mut app = app();
+    let menu = spawn_menu(&mut app);
+    app.world_mut().entity_mut(menu.popup).insert(LIFTED);
+    app.update();
+    click(&mut app, 2, 0);
+    let item = item_of(&app, &menu);
+    assert!(stack_index(&app, menu.popup) < stack_index(&app, item));
+    assert!(
+        shows_item(&app),
+        "the item draws over the lifted popup's frame"
+    );
+    click(&mut app, 3, 2);
+    assert_eq!(activations(&app), 2, "the press reached the item");
+}
+
+#[test]
+fn a_popup_lifted_while_open_keeps_its_items_above_it() {
+    let mut app = app();
+    let menu = spawn_menu(&mut app);
+    app.update();
+    click(&mut app, 2, 0);
+    app.world_mut().entity_mut(menu.popup).insert(LIFTED);
+    app.update();
+    assert!(shows_item(&app), "the item draws over its lifted popup");
+    click(&mut app, 3, 2);
+    assert_eq!(activations(&app), 2, "the press reached the item");
 }

@@ -17,8 +17,9 @@
 //! place means floating a widget over where it is drawn: ask
 //! [`TableGeometry::cell_rect`] for the cell's screen rect, turn it into a
 //! [`UiArea`](plurimus_core::UiArea) with
-//! [`local_area`](plurimus_core::local_area), and give the floated widget a
-//! higher [`UiOrder`](plurimus_core::UiOrder) than the table. The table
+//! [`local_area`](plurimus_core::local_area), and stack the floated widget
+//! over the table - a later sibling of it, or lifted by a
+//! [`ZIndex`](plurimus_ui::ZIndex). The table
 //! knows nothing about it; what it does is report where its cells are.
 //!
 //! For cells holding arbitrary content rather than text, a `bevy_ui`

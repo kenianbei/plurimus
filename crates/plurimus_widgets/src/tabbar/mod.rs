@@ -27,7 +27,7 @@ use plurimus_core::ratatui_core::text::Line;
 use ratatui_widgets::borders::BorderType;
 
 use crate::rows::ContentDirty;
-use plurimus_core::{UiOrder, UiWidget};
+use plurimus_core::UiWidget;
 use plurimus_ui::bevy_ui_widgets::{ControlOrientation, Tab, TabList};
 use plurimus_ui::{ComputedWidgetArea, Hovered, StylistCache, UiLabel};
 
@@ -170,7 +170,6 @@ pub fn tab_item(label: impl Into<Line<'static>>) -> impl Bundle {
         Hovered::default(),
         StylistCache::default(),
         ComputedWidgetArea::default(),
-        UiOrder::default(),
         UiWidget::default(),
     )
 }
