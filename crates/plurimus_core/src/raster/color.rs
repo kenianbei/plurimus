@@ -139,7 +139,7 @@ fn distance(a: [u8; 3], b: [u8; 3]) -> u32 {
 #[cfg(test)]
 mod tests {
     use bevy_app::App;
-    use bevy_ecs::prelude::{IntoScheduleConfigs, Query, ResMut};
+    use bevy_ecs::prelude::{Query, ResMut};
     use ratatui_core::style::{Color, Style};
 
     use super::{ColorDepth, downsample};
@@ -188,10 +188,7 @@ mod tests {
     #[test]
     fn post_process_runs_between_merge_and_downsample() {
         let mut app = ansi16_app();
-        app.add_terminal_systems(
-            TerminalRenderSystems::Composite,
-            recolor_raw_red.in_set(CompositeSystems::PostProcess),
-        );
+        app.add_terminal_systems(CompositeSystems::PostProcess, recolor_raw_red);
 
         app.update();
 

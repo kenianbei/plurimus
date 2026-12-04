@@ -29,11 +29,8 @@ pub use projection::SubcellMode;
 pub use sprite::{Glyph, GlyphBlock, Pixel, PixelBlock};
 
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::IntoScheduleConfigs;
 use bevy_transform::plugins::TransformPlugin;
-use plurimus_core::{
-    RasterizeSystems, TerminalRenderApp, TerminalRenderAppExt, TerminalRenderSystems,
-};
+use plurimus_core::{RasterizeSystems, TerminalRenderApp, TerminalRenderAppExt};
 
 /// Rasterizes 2d entities into terminal camera buffers, for every terminal
 /// camera carrying [`Camera2d`](bevy_camera::Camera2d).
@@ -50,9 +47,6 @@ impl Plugin for Plugin2d {
             .init_resource::<extract::ExtractedViews2d>()
             .init_resource::<extract::ExtractedSprites2d>();
         app.add_extract_systems((extract::extract_views_2d, extract::extract_sprites_2d));
-        app.add_terminal_systems(
-            TerminalRenderSystems::Rasterize,
-            rasterize::rasterize_2d.in_set(RasterizeSystems::World),
-        );
+        app.add_terminal_systems(RasterizeSystems::World, rasterize::rasterize_2d);
     }
 }

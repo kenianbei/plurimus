@@ -90,10 +90,8 @@ impl Plugin for CorePlugin {
         sub_app::install(app);
         app.add_extract_systems(widget::raster::extract_widgets);
         app.add_terminal_systems(
-            TerminalRenderSystems::Rasterize,
-            widget::raster::rasterize_widgets
-                .in_set(RasterizeSystems::Ui)
-                .in_set(WidgetRasterize),
+            RasterizeSystems::Ui,
+            widget::raster::rasterize_widgets.in_set(WidgetRasterize),
         );
     }
 }
