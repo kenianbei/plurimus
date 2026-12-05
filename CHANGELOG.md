@@ -192,8 +192,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   click in the same frame lands a frame later, by which time a shiftless event
   could have released it - so upstream's text field, which polls the key, moved
   the caret instead of extending the selection. The modifier keys are now
-  written as the event carrying them is, a held-back one included. One landing
-  after a focus loss is followed by the release of what it pressed.
+  written as the event carrying them is, a held-back one included, and a frame
+  after the last held-back event lands they settle to what the terminal last
+  reported - so a shiftless key or a focus loss reported after the click, and
+  written before it, still leaves shift released.
+- **The primary window follows the terminal's focus.** The sink wrote
+  `WindowFocused` but left `Window::focused` at `true`; it now sets it on the
+  window the message names, as `bevy_winit` does, so an app pausing on an
+  unfocused window does so in a terminal too.
 
 ## [0.10.1] - 2026-11-10
 

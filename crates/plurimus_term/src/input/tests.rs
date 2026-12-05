@@ -310,32 +310,87 @@ fn a_shifted_click_held_back_still_holds_the_shift_key() {
     assert!(!keys.pressed(KeyCode::ShiftLeft), "the move released it");
 }
 
-fn pump_shifted_click_across_a_focus_loss(mut input: TerminalInput, mut frame: Local<u8>) {
+fn click_then_shifted_click(input: &mut TerminalInput) {
     let none = KeyModifiers::none();
+    let left = MouseButton::Left;
+    input.button(left, ButtonState::Pressed, Position::new(1, 1), none);
+    let shift = none.with_shift(true);
+    input.button(left, ButtonState::Pressed, Position::new(5, 1), shift);
+}
+
+fn pump_shifted_click_across_a_focus_loss(mut input: TerminalInput, mut frame: Local<u8>) {
     if *frame == 0 {
-        let left = MouseButton::Left;
-        input.button(left, ButtonState::Pressed, Position::new(1, 1), none);
-        let shift = none.with_shift(true);
-        input.button(left, ButtonState::Pressed, Position::new(5, 1), shift);
+        click_then_shifted_click(&mut input);
         input.focus(false);
     }
     *frame += 1;
 }
 
+fn pump_shifted_click_before_a_key(mut input: TerminalInput, mut frame: Local<u8>) {
+    if *frame == 0 {
+        click_then_shifted_click(&mut input);
+        let a = Key::Character("a".into());
+        input.key(a, ButtonState::Pressed, false, KeyModifiers::none());
+    }
+    *frame += 1;
+}
+
+/// The held-back shifted click polls shift held in its own frame, and the
+/// frame after settles it to the shiftless report that followed.
+fn assert_shift_settles_after_the_click(mut app: App) {
+    app.init_resource::<ShiftAtPress>();
+    app.add_systems(Update, record_shift_at_press);
+    app.update();
+    app.update();
+    assert_eq!(app.world().resource::<ShiftAtPress>().0, [false, true]);
+    app.update();
+    let keys = app.world().resource::<ButtonInput<KeyCode>>();
+    assert!(!keys.pressed(KeyCode::ShiftLeft));
+}
+
 #[test]
-fn a_shifted_click_landing_after_a_focus_loss_leaves_no_shift_held() {
+fn a_shifted_click_landing_after_a_focus_loss_keeps_shift_for_its_frame() {
     let mut app = app(false);
     app.add_systems(
         First,
         pump_shifted_click_across_a_focus_loss.in_set(InputSystems::Pump),
     );
-    app.update();
-    assert_eq!(
-        shift_keys(&mut app),
-        [ButtonState::Pressed, ButtonState::Released],
-        "the held-back click presses shift as it lands, released after it while unfocused"
+    assert_shift_settles_after_the_click(app);
+}
+
+#[test]
+fn a_key_written_ahead_of_a_held_back_shifted_click_leaves_no_shift_held() {
+    let mut app = app(false);
+    app.add_systems(
+        First,
+        pump_shifted_click_before_a_key.in_set(InputSystems::Pump),
+    );
+    assert_shift_settles_after_the_click(app);
+}
+
+fn pump_focus_lost_then_regained(mut input: TerminalInput, mut frame: Local<u8>) {
+    match *frame {
+        0 => input.focus(false),
+        1 => input.focus(true),
+        _ => {}
+    }
+    *frame += 1;
+}
+
+fn is_focused(app: &mut App) -> bool {
+    let window = window(app);
+    app.world().get::<Window>(window).unwrap().focused
+}
+
+#[test]
+fn the_window_follows_the_terminals_focus() {
+    let mut app = app(true);
+    app.add_systems(
+        First,
+        pump_focus_lost_then_regained.in_set(InputSystems::Pump),
     );
     app.update();
-    let keys = app.world().resource::<ButtonInput<KeyCode>>();
-    assert!(!keys.pressed(KeyCode::ShiftLeft));
+    assert!(!is_focused(&mut app));
+    app.update();
+    assert!(is_focused(&mut app));
 }

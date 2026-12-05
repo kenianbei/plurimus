@@ -63,11 +63,12 @@ pub(crate) struct PendingInput {
 
 /// The modifier keys the sink last wrote from bits, diffed as each event is
 /// written rather than reported, so an event held back carries its own; and
-/// the window that lost focus, after which none is left held.
+/// the bits and window of the last event reported, which the keys settle to
+/// once nothing waits.
 #[derive(Resource, Debug, Default)]
 pub(crate) struct WrittenModifiers {
     held: KeyModifiers,
-    unfocused: Option<Entity>,
+    reported: Option<(KeyModifiers, Entity)>,
 }
 
 /// Where a backend writes what the terminal reported.
@@ -77,8 +78,9 @@ pub(crate) struct WrittenModifiers {
 /// `text` for a character press, [`MouseButtonInput`], [`MouseWheel`] and
 /// [`WindowFocused`] - written at the end of the system, once as itself and
 /// once in the ordered [`WindowEvent`] stream, a press recording its
-/// modifiers as [`PointerModifiers`]. The pointer sits at the cell's centre in [`CellSize`] pixels, and
-/// a [`CursorMoved`] is written only when the cell changed - before a button
+/// modifiers as [`PointerModifiers`]. The pointer sits at the cell's centre
+/// in [`CellSize`] pixels, and a [`CursorMoved`] is written only when the
+/// cell changed - before a button
 /// or a notch at a cell the pointer never moved to, since a terminal reports
 /// a click where it happened and no move ahead of it. It carries the step
 /// from the last cell, none on the first, and places the window's cursor as
@@ -96,6 +98,7 @@ pub struct TerminalInput<'w, 's> {
     cell: Res<'w, CellSize>,
     capabilities: ResMut<'w, InputCapabilities>,
     commands: Commands<'w, 's>,
+    written: ResMut<'w, WrittenModifiers>,
     last_cell: Local<'s, Option<Position>>,
 }
 
@@ -166,8 +169,8 @@ impl TerminalInput<'_, '_> {
         self.queue(WindowEvent::MouseWheel(wheel), modifiers);
     }
 
-    /// The terminal gained or lost focus. A loss first releases the modifier
-    /// keys the sink wrote, being their one writer.
+    /// The terminal gained or lost focus, which the window's `focused`
+    /// follows.
     pub fn focus(&mut self, focused: bool) {
         let focused = WindowFocused {
             window: *self.window,
@@ -191,6 +194,7 @@ impl TerminalInput<'_, '_> {
     }
 
     fn queue(&mut self, event: WindowEvent, modifiers: KeyModifiers) {
+        self.written.reported = Some((modifiers, *self.window));
         self.commands
             .queue(move |world: &mut World| write_input(world, event, modifiers));
     }
@@ -201,12 +205,9 @@ fn pointer_position(at: Position, cell: CellSize) -> Vec2 {
     Vec2::new(f32::from(at.x) + CELL_CENTER, f32::from(at.y) + CELL_CENTER) * cell.vec()
 }
 
-/// Writes `event` as a backend would: once as itself in the ordered
-/// [`WindowEvent`] stream, and once as its own message type, so a reader
-/// of one kind and a reader needing the order across kinds both see it. A
-/// button press records `modifiers` as [`PointerModifiers`]; a pointer
-/// event after the frame's first button waits for the next frame, a press or
-/// a release ending its frame's batch.
+/// Writes `event` as a backend would, the modifier keys `modifiers` imply
+/// ahead of it; a pointer event after the frame's first button waits for the
+/// next frame, a press or a release ending its frame's batch.
 pub(crate) fn write_input(world: &mut World, event: WindowEvent, modifiers: KeyModifiers) {
     let is_pointer = matches!(
         event,
@@ -217,16 +218,23 @@ pub(crate) fn write_input(world: &mut World, event: WindowEvent, modifiers: KeyM
         pending.waiting.push((event, modifiers));
         return;
     }
-    if let Some(window) = window_of(&event) {
-        write_modifier_keys(world, modifiers, window);
-    }
+    write_modifier_keys(world, modifiers);
+    write_event(world, event, modifiers);
+}
+
+/// Writes `event` once as itself in the ordered [`WindowEvent`] stream and
+/// once as its own message type, so a reader of one kind and a reader
+/// needing the order across kinds both see it. A button press records
+/// `modifiers` as [`PointerModifiers`].
+fn write_event(world: &mut World, event: WindowEvent, modifiers: KeyModifiers) {
     match &event {
         WindowEvent::KeyboardInput(input) => {
             world.write_message(input.clone());
         }
         WindowEvent::WindowFocused(focused) => {
-            world.resource_mut::<WrittenModifiers>().unfocused =
-                (!focused.focused).then_some(focused.window);
+            if let Some(mut window) = world.get_mut::<Window>(focused.window) {
+                window.focused = focused.focused;
+            }
             world.write_message(focused.clone());
         }
         WindowEvent::CursorMoved(moved) => {
@@ -251,47 +259,38 @@ pub(crate) fn write_input(world: &mut World, event: WindowEvent, modifiers: KeyM
 }
 
 /// Writes the modifier key transitions from what the sink last wrote to
-/// `modifiers`, where the terminal reports modifiers only as bits. Each goes
-/// through [`write_input`], which finds them written and adds none.
-fn write_modifier_keys(world: &mut World, modifiers: KeyModifiers, window: Entity) {
+/// `modifiers`, where the terminal reports modifiers only as bits, naming
+/// the window the terminal last reported for.
+fn write_modifier_keys(world: &mut World, modifiers: KeyModifiers) {
     if world.resource::<InputCapabilities>().modifier_keys {
         return;
     }
-    let was = std::mem::replace(
-        &mut world.resource_mut::<WrittenModifiers>().held,
-        modifiers,
-    );
+    let mut written = world.resource_mut::<WrittenModifiers>();
+    let Some((_, window)) = written.reported else {
+        return;
+    };
+    let was = std::mem::replace(&mut written.held, modifiers);
     for input in modifier_transitions(was, modifiers, window) {
-        write_input(world, WindowEvent::KeyboardInput(input), modifiers);
-    }
-}
-
-const fn window_of(event: &WindowEvent) -> Option<Entity> {
-    match event {
-        WindowEvent::KeyboardInput(input) => Some(input.window),
-        WindowEvent::WindowFocused(focused) => Some(focused.window),
-        WindowEvent::CursorMoved(moved) => Some(moved.window),
-        WindowEvent::MouseButtonInput(input) => Some(input.window),
-        WindowEvent::MouseWheel(wheel) => Some(wheel.window),
-        _ => None,
+        write_event(world, WindowEvent::KeyboardInput(input), modifiers);
     }
 }
 
 /// Writes what the last frame held back, ahead of this frame's pump and
-/// under the same rule, then releases the modifiers it pressed while the
-/// terminal is unfocused, since it reports nothing more to release them.
+/// under the same rule. With nothing held back, the modifier keys settle to
+/// what the terminal last reported, a frame after the last held-back event
+/// landed with its own, so its frame polls them as it was sent.
 pub(crate) fn flush_pending(world: &mut World) {
-    if !world.resource::<PendingInput>().is_batch_ended {
-        return;
-    }
     let mut pending = world.resource_mut::<PendingInput>();
     pending.is_batch_ended = false;
     let waiting = std::mem::take(&mut pending.waiting);
+    if waiting.is_empty() {
+        if let Some((reported, _)) = world.resource::<WrittenModifiers>().reported {
+            write_modifier_keys(world, reported);
+        }
+        return;
+    }
     for (event, modifiers) in waiting {
         write_input(world, event, modifiers);
-    }
-    if let Some(window) = world.resource::<WrittenModifiers>().unfocused {
-        write_modifier_keys(world, KeyModifiers::none(), window);
     }
 }
 
