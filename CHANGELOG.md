@@ -168,7 +168,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now reads as `InheritedVisibility::HIDDEN` until it is shown again, unless it
   carries `Visibility`, which hides through its own writer - so a `bevy_ui` node
   under a hidden root is skipped only when that root carries no `Visibility` of
-  its own.
+  its own. With `UiPlugin` installed, a subtree hidden or shown during `Update`
+  carries or loses `Hidden` from `PostUpdate` on, rather than from `Last`.
 
 ## [0.10.1] - 2026-11-10
 
