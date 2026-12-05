@@ -3,15 +3,16 @@
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::hierarchy::ChildOf;
+use bevy_ecs::hierarchy::{ChildOf, Children};
 use plurimus_core::ratatui_core::layout::{Constraint, Position, Rect, Size};
 use plurimus_core::ratatui_core::style::{Color, Style};
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
+use plurimus_core::{CorePlugin, Edge, TerminalCamera, TerminalSize};
 use plurimus_test::{composed_frame, composed_styled_frame};
-use plurimus_ui::{ScrollArea, ScrollOffset, UiArea, UiTheme};
+use plurimus_ui::{ScrollArea, ScrollOffset, TextOverflow, UiArea, UiTheme};
+use plurimus_widgets::ratatui_widgets::borders::BorderType;
 use plurimus_widgets::{
-    ActiveDescendant, TabBarLook, WidgetsPlugin, list_item, listbox, tab_bar, tab_item, table,
-    table_row,
+    ActiveDescendant, TabBarLook, TableSelection, WidgetsPlugin, list_item, listbox, tab_bar,
+    tab_item, table, table_row,
 };
 
 const AREA: Rect = Rect::new(0, 0, 12, 3);
@@ -55,7 +56,10 @@ fn a_list_emptied_of_its_rows_draws_none() {
         app.update();
         assert!(composed_frame(&app).contains("alpha"));
 
-        despawn_all(&mut app, rows);
+        app.world_mut()
+            .entity_mut(list)
+            .despawn_related::<Children>();
+        app.update();
         let frame = composed_frame(&app);
         assert_eq!(frame.trim(), "", "cursor {cursor_on_first}:\n{frame}");
     }
@@ -159,4 +163,32 @@ fn a_list_that_never_had_a_row_draws_its_resting_style() {
 
     let frame = composed_styled_frame(&app);
     assert!(frame.contains("Blue"), "{frame}");
+}
+
+#[test]
+fn a_table_with_no_columns_and_no_rows_draws_its_resting_style() {
+    let mut app = app();
+    let mut theme = app.world_mut().resource_mut::<UiTheme>();
+    theme.normal = Style::new().bg(Color::Blue);
+    theme.overflow = TextOverflow::Ellipsis("…");
+    app.world_mut()
+        .spawn((table([]), TableSelection::Row, UiArea::Fixed(AREA)));
+    app.update();
+
+    let frame = composed_styled_frame(&app);
+    assert!(frame.contains("Blue"), "{frame}");
+}
+
+#[test]
+fn a_joined_tab_bar_with_no_tabs_draws_its_baseline() {
+    let mut app = app();
+    let look = TabBarLook::default()
+        .with_border(Some(BorderType::Plain))
+        .with_joined(Some(Edge::Bottom));
+    app.world_mut()
+        .spawn((tab_bar(), look, UiArea::Fixed(AREA)));
+    app.update();
+
+    let frame = composed_frame(&app);
+    assert!(frame.contains("────────────"), "{frame}");
 }
