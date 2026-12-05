@@ -9,6 +9,11 @@ use plurimus::term::bevy_input::keyboard::{Key, KeyboardInput};
 /// default boost for dark scenes would saturate every cell.
 pub const LUMINANCE_SCALE: f32 = 0.8;
 
+/// Measured on the fox from the starting orbit: the overlay's default draws a
+/// few cells of it, and a quarter of that outlines the fox and the horizon
+/// without the ground's own slope.
+pub const DEPTH_THRESHOLD: f32 = 0.0005;
+
 pub fn add_render_keys(app: &mut App) {
     app.add_systems(Update, (quit_on_key, handle_render_keys));
 }
@@ -42,24 +47,35 @@ fn handle_render_keys(
                 *strategy = next_strategy(*strategy);
             }
         } else if key.logical_key == Key::Character("e".into()) {
-            toggle_edges(&cameras, &mut commands);
+            cycle_edges(&cameras, &mut commands);
         }
     }
 }
 
-// Luminance edges only: depth edges draw nothing at this scene's scale.
-fn toggle_edges(
+fn cycle_edges(
     cameras: &Query<(Entity, &mut Strategy3d, Option<&EdgeOverlay>)>,
     commands: &mut Commands,
 ) {
     for (camera, _, overlay) in cameras {
-        if overlay.is_some() {
-            commands.entity(camera).remove::<EdgeOverlay>();
-        } else {
-            commands
-                .entity(camera)
-                .insert(EdgeOverlay::default().with_source(EdgeSource::Luminance));
+        match next_edge_source(overlay.map(|overlay| overlay.source)) {
+            Some(source) => {
+                let mut overlay = EdgeOverlay::default().with_source(source);
+                overlay.depth_threshold = DEPTH_THRESHOLD;
+                commands.entity(camera).insert(overlay);
+            }
+            None => {
+                commands.entity(camera).remove::<EdgeOverlay>();
+            }
         }
+    }
+}
+
+const fn next_edge_source(source: Option<EdgeSource>) -> Option<EdgeSource> {
+    match source {
+        None => Some(EdgeSource::Luminance),
+        Some(EdgeSource::Luminance) => Some(EdgeSource::Depth),
+        Some(EdgeSource::Depth) => Some(EdgeSource::Both),
+        Some(_) => None,
     }
 }
 
