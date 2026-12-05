@@ -170,6 +170,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   under a hidden root is skipped only when that root carries no `Visibility` of
   its own. With `UiPlugin` installed, a subtree hidden or shown during `Update`
   carries or loses `Hidden` from `PostUpdate` on, rather than from `Last`.
+- **A terminal pointer move carries its delta, and the window knows where the
+  pointer is.** Every `CursorMoved` the input sink wrote had a `delta` of
+  `None`, and the primary window's `cursor_position()` stayed `None`, where
+  `bevy_winit` fills both. A move now carries the step from the cell it left, in
+  `CellSize` pixels, `None` only on the first, and sets the window's cursor
+  position as it is written. A move held back behind a click places the cursor
+  only when it lands. On an app's own window driven by `bevy_winit`, the new
+  position moves the OS cursor.
 
 ## [0.10.1] - 2026-11-10
 

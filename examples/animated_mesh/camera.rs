@@ -2,9 +2,7 @@
 //! pointer, the wheel zooms, and space toggles a slow automatic orbit.
 
 use bevy_app::{App, Update};
-use bevy_ecs::prelude::{
-    Changed, Component, IntoScheduleConfigs, Local, MessageReader, Query, Res,
-};
+use bevy_ecs::prelude::{Changed, Component, IntoScheduleConfigs, MessageReader, Query, Res};
 use bevy_math::{Vec2, Vec3};
 use bevy_time::Time;
 use bevy_transform::components::Transform;
@@ -96,19 +94,10 @@ fn orbit_with_keys(
 fn orbit_with_drag(
     buttons: Res<ButtonInput<MouseButton>>,
     mut moves: MessageReader<CursorMoved>,
-    mut last_position: Local<Option<Vec2>>,
     mut orbits: Query<&mut Orbit>,
 ) {
-    let mut dragged = Vec2::ZERO;
-    for moved in moves.read() {
-        if let Some(last) = *last_position
-            && buttons.pressed(MouseButton::Left)
-        {
-            dragged += moved.position - last;
-        }
-        *last_position = Some(moved.position);
-    }
-    if dragged == Vec2::ZERO {
+    let dragged: Vec2 = moves.read().filter_map(|moved| moved.delta).sum();
+    if !buttons.pressed(MouseButton::Left) || dragged == Vec2::ZERO {
         return;
     }
     for mut orbit in &mut orbits {
