@@ -183,9 +183,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   key pressed under its physical code, so with `;` and `/` held - every symbol
   being `Unidentified` - `;` stayed pressed in `ButtonInput<Key>` for good. Both
   paths now release every logical key held under the code, a hold that changed
-  case included. A real release of a symbol leaves another symbol held, so one
-  whose release arrives under its shifted character stays held until the next
-  focus loss.
+  case included. A real release of a symbol leaves any other symbol held, so one
+  whose release arrives under its shifted character, which used to stay pressed
+  for good, is released by the next focus loss.
 
 ## [0.10.1] - 2026-11-10
 

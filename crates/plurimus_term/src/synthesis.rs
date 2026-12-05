@@ -310,6 +310,12 @@ mod tests {
         assert_eq!(logical_keys(&released), [&character(";"), &character("/")]);
     }
 
+    #[test]
+    fn a_hold_that_changed_case_expires_under_both_keys() {
+        let released = expired_after(true, &[character("w"), character("W")]);
+        assert_eq!(logical_keys(&released), [&character("w"), &character("W")]);
+    }
+
     // Ctrl held past the timeout while Right repeats.
     #[test]
     fn a_synthesized_modifier_is_never_expired() {
