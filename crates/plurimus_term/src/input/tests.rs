@@ -6,7 +6,7 @@ use bevy_ecs::system::{Local, Single};
 use bevy_input::keyboard::{Key, KeyCode, KeyboardInput};
 use bevy_input::mouse::{MouseButton, MouseButtonInput};
 use bevy_input::{ButtonInput, ButtonState};
-use bevy_window::{CursorMoved, PrimaryWindow, WindowEvent};
+use bevy_window::{CursorMoved, PrimaryWindow, Window, WindowEvent};
 use plurimus_core::ratatui_core::layout::Position;
 
 use super::{PointerModifiers, TerminalInput, write_input};
@@ -186,6 +186,42 @@ fn a_button_is_placed_in_its_cell_once() {
     let stream: Vec<WindowEvent> = written(&mut app);
     assert!(matches!(stream[0], WindowEvent::CursorMoved(_)));
     assert!(matches!(stream[1], WindowEvent::MouseButtonInput(_)));
+}
+
+fn pump_two_moves(mut input: TerminalInput, mut frame: Local<u8>) {
+    match *frame {
+        0 => input.moved(Position::new(1, 1), KeyModifiers::none()),
+        1 => input.moved(Position::new(4, 2), KeyModifiers::none()),
+        _ => {}
+    }
+    *frame += 1;
+}
+
+fn cursor_position(app: &mut App) -> Option<bevy_math::Vec2> {
+    let window = window(app);
+    app.world().get::<Window>(window)?.cursor_position()
+}
+
+#[test]
+fn a_move_carries_its_step_and_places_the_windows_cursor() {
+    let mut app = app(true);
+    app.add_systems(First, pump_two_moves.in_set(InputSystems::Pump));
+    let cell = app.world().resource::<plurimus_core::CellSize>().vec();
+    let first = bevy_math::Vec2::new(1.5, 1.5) * cell;
+    let second = bevy_math::Vec2::new(4.5, 2.5) * cell;
+
+    app.update();
+    let moves: Vec<CursorMoved> = written(&mut app);
+    assert_eq!(
+        moves[0].delta, None,
+        "the first move has nothing to step from"
+    );
+    assert_eq!(cursor_position(&mut app), Some(first));
+
+    app.update();
+    let moves: Vec<CursorMoved> = written(&mut app);
+    assert_eq!(moves[0].delta, Some(second - first));
+    assert_eq!(cursor_position(&mut app), Some(second));
 }
 
 // A release after a press waits a frame; a key does not.

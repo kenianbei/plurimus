@@ -71,7 +71,9 @@ pub(crate) struct PendingInput {
 /// modifiers as [`PointerModifiers`]. The pointer sits at the cell's centre in [`CellSize`] pixels, and
 /// a [`CursorMoved`] is written only when the cell changed - before a button
 /// or a notch at a cell the pointer never moved to, since a terminal reports
-/// a click where it happened and no move ahead of it.
+/// a click where it happened and no move ahead of it. It carries the step
+/// from the last cell, none on the first, and places the window's cursor as
+/// it is written.
 ///
 /// On a terminal that reports modifiers only as bits
 /// ([`InputCapabilities::modifier_keys`] unset) the modifier key presses and
@@ -176,11 +178,12 @@ impl TerminalInput<'_, '_> {
         if *self.last_cell == Some(at) {
             return;
         }
-        *self.last_cell = Some(at);
+        let position = pointer_position(at, *self.cell);
+        let last = self.last_cell.replace(at);
         let moved = CursorMoved {
             window: *self.window,
-            position: pointer_position(at, *self.cell),
-            delta: None,
+            position,
+            delta: last.map(|last| position - pointer_position(last, *self.cell)),
         };
         self.queue(WindowEvent::CursorMoved(moved), modifiers);
     }
@@ -230,6 +233,9 @@ pub(crate) fn write_input(world: &mut World, event: WindowEvent, modifiers: KeyM
             world.write_message(focused.clone());
         }
         WindowEvent::CursorMoved(moved) => {
+            if let Some(mut window) = world.get_mut::<Window>(moved.window) {
+                window.set_cursor_position(Some(moved.position));
+            }
             world.write_message(moved.clone());
         }
         WindowEvent::MouseButtonInput(input) => {
