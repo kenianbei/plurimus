@@ -5,10 +5,13 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::hierarchy::ChildOf;
 use bevy_math::Vec2;
 use bevy_ui::widget::Text;
-use bevy_ui::{FlexDirection, Node, Overflow, ScrollPosition, Val};
-use plurimus_bui::BuiPlugin;
+use bevy_ui::{
+    CalculatedClip, ComputedNode, FlexDirection, Node, Overflow, ScrollPosition, UiGlobalTransform,
+    Val,
+};
 use plurimus_bui::bevy_ui_widgets::Button;
-use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
+use plurimus_bui::{BuiPlugin, ComputedNodeRect, node_cell_rects};
+use plurimus_core::{CellSize, CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::{composed_frame, press_at, release_at};
 use plurimus_ui::Pressed;
 
@@ -147,6 +150,27 @@ fn a_partially_clipped_row_presses_only_where_drawn() {
         !is_pressed(&app, tall),
         "its third row is clipped by the container"
     );
+}
+
+#[test]
+fn the_public_arithmetic_gives_every_node_the_rects_the_bridge_wrote() {
+    let mut app = app();
+    scrolled_scene(&mut app);
+    let viewport = app.world().resource::<TerminalSize>().rect();
+    let cell = app.world().resource::<CellSize>().vec();
+    let mut nodes = app.world_mut().query::<(
+        &ComputedNode,
+        &UiGlobalTransform,
+        Option<&CalculatedClip>,
+        &ComputedNodeRect,
+    )>();
+    let mut clipped = 0;
+    for (computed, transform, clip, written) in nodes.iter(app.world()) {
+        let ours = node_cell_rects(computed, transform, clip, viewport, cell).unwrap_or_default();
+        assert_eq!(ours, *written);
+        clipped += usize::from(written.visible != written.rect);
+    }
+    assert!(clipped >= 1, "row 1 is in view and clipped away");
 }
 
 #[test]

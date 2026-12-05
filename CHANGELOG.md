@@ -37,6 +37,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   than copying the decoration, and cannot drift from it - which since
   `UiTheme::overflow` would cut the label.
 
+- **`node_cell_rects`**, the arithmetic behind `ComputedNodeRect` as a function:
+  a node's outer, content and visible rects in cells from its `ComputedNode`,
+  `UiGlobalTransform` and clip, against a viewport and a cell size the caller
+  gives. The bridge's own pass calls it, so a host that lays a tree out without
+  `BuiPlugin` - a bevy window placing cell widgets where its nodes land - rounds
+  every edge as the terminal does rather than restating the rule. The viewport
+  is that of the camera the node is laid out through, for a window the whole
+  window at the origin, and the cell is in the node's own pixels, a window's
+  logical cell times its scale factor.
+
 ### Changed
 
 - **Breaking: widgets and `bevy_ui` nodes stack in one order, the entity tree's,
