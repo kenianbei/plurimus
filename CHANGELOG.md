@@ -144,6 +144,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   overlay closed on a scroll whose deltas were both zero - one an app had zeroed
   to hold back a touchpad's motion, since a `PointerInput` cannot be dropped -
   as though it were a tick outside them. It now does nothing.
+- **A list box, table or tab bar with no rows is drawn as one with none.** A
+  container that lost its last row kept drawing the rows it had, a scrolled one
+  kept its old extent and offset, and a tab bar kept its dividers. One that
+  never had a row was never styled at all. Both now draw their chrome with no
+  rows - the theme's resting style, a joined tab bar's baseline - and a scrolled
+  one has no extent and settles to the origin.
 - **A menu's rows draw above their popup wherever the popup is lifted.** Rows
   had a fixed order, one above a popover's default. A popup lifted higher, as an
   app stacking overlays lifts it, covered its own rows, and a press on a row
