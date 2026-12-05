@@ -178,6 +178,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   position as it is written. A move held back behind a click places the cursor
   only when it lands. On an app's own window driven by `bevy_winit`, the new
   position moves the OS cursor.
+- **Keys sharing a physical key are all released.** A key release plurimus
+  writes itself, on the release timeout or on a focus loss, named only the last
+  key pressed under its physical code, so with `;` and `/` held - every symbol
+  being `Unidentified` - `;` stayed pressed in `ButtonInput<Key>` for good. Both
+  paths now release every logical key held under the code, a hold that changed
+  case included. A real release of a symbol leaves any other symbol held, so one
+  whose release arrives under its shifted character, which used to stay pressed
+  for good, is released by the next focus loss.
 
 ## [0.10.1] - 2026-11-10
 
