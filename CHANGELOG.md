@@ -186,6 +186,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   case included. A real release of a symbol leaves any other symbol held, so one
   whose release arrives under its shifted character, which used to stay pressed
   for good, is released by the next focus loss.
+- **A shift-click held back a frame still holds shift.** On a terminal that
+  reports modifiers only as bits, the `ShiftLeft` press a shifted click implies
+  was written when the terminal reported the click, but a click after another
+  click in the same frame lands a frame later, by which time a shiftless event
+  could have released it - so upstream's text field, which polls the key, moved
+  the caret instead of extending the selection. The modifier keys are now
+  written as the event carrying them is, a held-back one included. One landing
+  after a focus loss is followed by the release of what it pressed.
 
 ## [0.10.1] - 2026-11-10
 

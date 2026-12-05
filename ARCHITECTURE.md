@@ -193,12 +193,13 @@ Both key paths drain the one registry, which is why recording into it is a
 system of its own rather than the first half of the timeout's: what is held has
 to be known on every tier, and only the expiry is a capability's to turn off.
 The one thing it does not record is a modifier key the sink synthesized from
-bits: the sink alone releases that, on the first event without the bit or, on a
-focus loss, ahead of the focus message, so neither path can release a modifier
-the sink still believes held. A synthetic release carries no modifiers and names
-the key as held, which is what a terminal does too - an event reports the state
-it leaves behind. A click count is the other fact no terminal reports, and it
-lives in `bevy_picking`, bounded by `PickingSettings::multi_click_interval`.
+bits: the sink alone releases that, on the first event written without the bit
+or, on a focus loss, ahead of the focus message and again after whatever was
+held back lands, so neither path can release a modifier the sink still believes
+held. A synthetic release carries no modifiers and names the key as held, which
+is what a terminal does too - an event reports the state it leaves behind. A
+click count is the other fact no terminal reports, and it lives in
+`bevy_picking`, bounded by `PickingSettings::multi_click_interval`.
 
 Outbound it defines `TerminalRequest`, the one-shot side effects an app asks of
 whichever backend is installed - copy to a clipboard selection, set the window

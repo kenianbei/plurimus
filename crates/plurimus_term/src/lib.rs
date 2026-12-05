@@ -38,7 +38,7 @@ pub use request::{ClipboardTarget, LastCopied, RequestSystems, TerminalRequest};
 pub use resize::TerminalResized;
 pub use synthesis::ReleaseTimeout;
 
-pub(crate) use input::PendingInput;
+pub(crate) use input::{PendingInput, WrittenModifiers};
 pub(crate) use request::echo_clipboard_writes;
 pub(crate) use synthesis::{
     HeldKeys, expire_held_keys, record_held_keys, release_buttons_on_focus_loss,
@@ -140,6 +140,7 @@ impl Plugin for TermPlugin {
         app.init_resource::<LastCopied>();
         app.init_resource::<PointerModifiers>();
         app.init_resource::<PendingInput>();
+        app.init_resource::<WrittenModifiers>();
         app.add_message::<PasteMessage>();
         app.add_message::<TerminalRequest>();
         app.add_message::<TerminalResized>();

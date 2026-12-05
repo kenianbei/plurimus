@@ -1,8 +1,8 @@
-use bevy_app::{App, First};
+use bevy_app::{App, First, Update};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
-use bevy_ecs::prelude::{IntoScheduleConfigs, With};
-use bevy_ecs::system::{Local, Single};
+use bevy_ecs::message::{MessageReader, Messages};
+use bevy_ecs::prelude::{IntoScheduleConfigs, Resource, With};
+use bevy_ecs::system::{Local, Res, ResMut, Single};
 use bevy_input::keyboard::{Key, KeyCode, KeyboardInput};
 use bevy_input::mouse::{MouseButton, MouseButtonInput};
 use bevy_input::{ButtonInput, ButtonState};
@@ -263,4 +263,79 @@ fn a_press_ends_the_frames_batch_for_pointer_input_alone() {
     let landed: Vec<MouseButtonInput> = written(&mut app);
     assert_eq!(landed.len(), 1);
     assert_eq!(landed[0].state, ButtonState::Released);
+}
+
+fn pump_shifted_click_behind_a_click(mut input: TerminalInput, mut frame: Local<u8>) {
+    let none = KeyModifiers::none();
+    if *frame == 0 {
+        let left = MouseButton::Left;
+        input.button(left, ButtonState::Pressed, Position::new(1, 1), none);
+        input.button(left, ButtonState::Released, Position::new(1, 1), none);
+        let shift = none.with_shift(true);
+        input.button(left, ButtonState::Pressed, Position::new(5, 1), shift);
+        input.moved(Position::new(9, 1), none);
+    }
+    *frame += 1;
+}
+
+#[derive(Resource, Default)]
+struct ShiftAtPress(Vec<bool>);
+
+fn record_shift_at_press(
+    mut buttons: MessageReader<MouseButtonInput>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut seen: ResMut<ShiftAtPress>,
+) {
+    for input in buttons.read() {
+        if input.state == ButtonState::Pressed {
+            seen.0.push(keys.pressed(KeyCode::ShiftLeft));
+        }
+    }
+}
+
+#[test]
+fn a_shifted_click_held_back_still_holds_the_shift_key() {
+    let mut app = app(false);
+    app.init_resource::<ShiftAtPress>();
+    app.add_systems(
+        First,
+        pump_shifted_click_behind_a_click.in_set(InputSystems::Pump),
+    );
+    app.add_systems(Update, record_shift_at_press);
+    for _ in 0..4 {
+        app.update();
+    }
+    assert_eq!(app.world().resource::<ShiftAtPress>().0, [false, true]);
+    let keys = app.world().resource::<ButtonInput<KeyCode>>();
+    assert!(!keys.pressed(KeyCode::ShiftLeft), "the move released it");
+}
+
+fn pump_shifted_click_across_a_focus_loss(mut input: TerminalInput, mut frame: Local<u8>) {
+    let none = KeyModifiers::none();
+    if *frame == 0 {
+        let left = MouseButton::Left;
+        input.button(left, ButtonState::Pressed, Position::new(1, 1), none);
+        let shift = none.with_shift(true);
+        input.button(left, ButtonState::Pressed, Position::new(5, 1), shift);
+        input.focus(false);
+    }
+    *frame += 1;
+}
+
+#[test]
+fn a_shifted_click_landing_after_a_focus_loss_leaves_no_shift_held() {
+    let mut app = app(false);
+    app.add_systems(
+        First,
+        pump_shifted_click_across_a_focus_loss.in_set(InputSystems::Pump),
+    );
+    app.update();
+    assert_eq!(
+        shift_keys(&mut app),
+        [ButtonState::Pressed, ButtonState::Released],
+        "the held-back click presses shift as it lands, released after it while unfocused"
+    );
+    app.update();
+    let keys = app.world().resource::<ButtonInput<KeyCode>>();
+    assert!(!keys.pressed(KeyCode::ShiftLeft));
 }
