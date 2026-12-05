@@ -125,7 +125,7 @@ type ListBoxes<'w, 's> = Query<
     (
         StateQuery<'static>,
         &'static ActiveDescendant,
-        &'static Children,
+        Option<&'static Children>,
         Has<ListBoxSelectionMarker>,
         (
             Option<&'static ListBoxCursor>,
@@ -169,6 +169,7 @@ pub(crate) fn style_listboxes(
             width,
             overflow: theme.overflow,
         };
+        let children = children.map(|children| &**children).unwrap_or_default();
         *widget = list_widget((children, &items), active.0, (gutters, fit), styles);
     }
 }
@@ -198,7 +199,7 @@ fn cursor_width(over: Option<&ListBoxCursor>) -> u16 {
 }
 
 fn list_widget(
-    (children, items): (&Children, &RowItems),
+    (children, items): (&[Entity], &RowItems),
     active: Option<Entity>,
     (gutters, fit): (Gutters, RowFit),
     styles: RowStyles,

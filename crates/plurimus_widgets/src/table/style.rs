@@ -102,7 +102,7 @@ type Tables<'w, 's> = Query<
     's,
     (
         StateQuery<'static>,
-        &'static Children,
+        Option<&'static Children>,
         &'static TableColumns,
         Look<'static>,
         Cursor<'static>,
@@ -183,6 +183,7 @@ pub(crate) fn style_tables(
         let (stripe, checked, layout, symbol) = look;
         let (selection, active, column) = cursor;
         let (area, scroll) = extent;
+        let children = children.map(|children| &**children).unwrap_or_default();
         // `Copy` scalars, compared here so neither the cursor nor a resize
         // needs system ordering against whatever moved it.
         let width = solve_width(*area, scroll);
@@ -229,7 +230,7 @@ pub(crate) fn style_tables(
 }
 
 fn bands(
-    children: &Children,
+    children: &[Entity],
     rows: &TableRows,
     (styles, fit): (&RowStyles, Option<&CellFit>),
     active: Option<Entity>,
@@ -264,7 +265,7 @@ fn bands(
 
 // Counted over every band, which is the rule an empty `TableColumns` is
 // divided by.
-fn widest_row(children: &Children, rows: &TableRows) -> usize {
+fn widest_row(children: &[Entity], rows: &TableRows) -> usize {
     children
         .iter()
         .filter_map(|&child| rows.get(child).ok())

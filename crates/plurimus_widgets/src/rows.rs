@@ -110,6 +110,9 @@ pub(crate) fn row_height(text: Option<&ListItemText>) -> u16 {
 pub(crate) fn mark_dirty_content<Container, Row, RowsChanged, SelfChanged>(
     rows: Query<&ChildOf, (With<Row>, RowsChanged)>,
     changed: Query<Entity, (With<Container>, SelfChanged)>,
+    // Losing the last child removes `Children` outright, which no
+    // `Changed<Children>` in `SelfChanged` reports.
+    mut emptied: RemovedComponents<Children>,
     mut content: Query<&mut ContentDirty<Container>>,
 ) where
     Container: Component,
@@ -117,7 +120,11 @@ pub(crate) fn mark_dirty_content<Container, Row, RowsChanged, SelfChanged>(
     RowsChanged: QueryFilter + 'static,
     SelfChanged: QueryFilter + 'static,
 {
-    let touched = rows.iter().map(ChildOf::parent).chain(changed.iter());
+    let touched = rows
+        .iter()
+        .map(ChildOf::parent)
+        .chain(changed.iter())
+        .chain(emptied.read());
     for container in touched {
         if let Ok(mut dirty) = content.get_mut(container) {
             dirty.set_changed();
@@ -202,7 +209,7 @@ pub(crate) fn repair_active_descendants<Container, Row>(
 /// is what keeps one sync for both containers.
 pub(crate) fn sync_row_scroll<Container: Component, Row: Component>(
     mut containers: Query<
-        (&ComputedWidgetArea, &Children, &mut ScrollArea),
+        (&ComputedWidgetArea, Option<&Children>, &mut ScrollArea),
         (
             With<Container>,
             Or<(
@@ -217,7 +224,8 @@ pub(crate) fn sync_row_scroll<Container: Component, Row: Component>(
 ) {
     for (area, children, mut scroll) in &mut containers {
         let lines: u16 = children
-            .iter()
+            .into_iter()
+            .flatten()
             .filter_map(|&child| rows.get(child).ok())
             .map(row_height)
             .fold(0, u16::saturating_add);
