@@ -41,9 +41,8 @@ fn spawn_camera(app: &mut App, depth_at: impl Fn(u32, u32) -> f32) {
     color.pixels = GRAY.repeat((FRAME.x * FRAME.y) as usize);
     color.size = FRAME;
     let mut depth = DepthFrame::default();
-    depth.depths = (0..FRAME.y)
-        .flat_map(|y| (0..FRAME.x).map(move |x| (x, y)))
-        .map(|(x, y)| depth_at(x, y))
+    depth.depths = (0..FRAME.x * FRAME.y)
+        .map(|index| depth_at(index % FRAME.x, index / FRAME.x))
         .collect();
     depth.size = FRAME;
     app.world_mut().spawn((
@@ -57,9 +56,8 @@ fn spawn_camera(app: &mut App, depth_at: impl Fn(u32, u32) -> f32) {
     ));
 }
 
-fn drawn_cells(app: &mut App) -> usize {
-    app.update();
-    composed_frame(app)
+fn drawn_cells(frame: &str) -> usize {
+    frame
         .chars()
         .filter(|symbol| !symbol.is_whitespace())
         .count()
@@ -73,7 +71,10 @@ fn a_depth_step_draws_edges_with_no_other_depth_reader() {
         if is_near { NEAR } else { FAR }
     });
 
-    assert!(drawn_cells(&mut app) > 0, "{}", composed_frame(&app));
+    app.update();
+
+    let frame = composed_frame(&app);
+    assert!(drawn_cells(&frame) > 0, "{frame}");
 }
 
 #[test]
@@ -81,5 +82,8 @@ fn uniform_depth_draws_no_edges() {
     let mut app = app();
     spawn_camera(&mut app, |_, _| FAR);
 
-    assert_eq!(drawn_cells(&mut app), 0, "{}", composed_frame(&app));
+    app.update();
+
+    let frame = composed_frame(&app);
+    assert_eq!(drawn_cells(&frame), 0, "{frame}");
 }
