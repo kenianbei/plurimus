@@ -58,7 +58,7 @@ impl EdgeSource {
         matches!(self, Self::Luminance | Self::Both)
     }
 
-    const fn reads_depth(self) -> bool {
+    pub(crate) const fn reads_depth(self) -> bool {
         matches!(self, Self::Depth | Self::Both)
     }
 }

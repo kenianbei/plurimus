@@ -91,7 +91,9 @@ pub(crate) fn extract_3d(
         slot.pixels.extend_from_slice(&frame.pixels);
         slot.depths.clear();
         slot.depth_size = UVec2::ZERO;
-        let wants_depth = slot.occlusion || matches!(strategy, Strategy3d::Depth(_));
+        let wants_depth = slot.occlusion
+            || matches!(strategy, Strategy3d::Depth(_))
+            || overlay.is_some_and(|overlay| overlay.source.reads_depth());
         if let Some(depth) = depth.filter(|_| wants_depth) {
             slot.depths.extend_from_slice(&depth.depths);
             slot.depth_size = depth.size;
