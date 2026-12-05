@@ -43,7 +43,7 @@ The default is `crossterm`; `default-features = false` builds core only.
 
 ```toml
 [dependencies]
-plurimus = "0.10"
+plurimus = "0.11"
 bevy_app = "0.20"
 bevy_ecs = "0.20"
 ratatui-widgets = "0.3"
@@ -151,7 +151,7 @@ unless started with `--enable-unsafe-webgpu --enable-features=Vulkan`.
 ## Requirements
 
 - **Rust 1.97.1** or newer, edition 2024.
-- **Bevy 0.20** and **ratatui-core 0.1**, for plurimus 0.10.
+- **Bevy 0.20** and **ratatui-core 0.1**, for plurimus 0.11.
 - **A terminal** crossterm supports. The kitty keyboard protocol adds real key
   releases; truecolor, 256-color, and 16-color terminals are detected.
 - **A browser with WebGL2**, for the `web` tier instead.
