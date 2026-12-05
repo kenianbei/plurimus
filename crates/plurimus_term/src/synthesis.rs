@@ -27,13 +27,15 @@ use bevy_window::WindowFocused;
 use crate::InputCapabilities;
 use crate::keyboard::is_modifier_code;
 
-/// Every key the crate believes is down - the press that put it there, timed
-/// from its last press or repeat.
+/// Every key the crate believes is down - each press that put it there, one
+/// per logical key, timed from the last press or repeat under its code.
 ///
 /// Keyed by the physical code bevy polls by, so a hold shifted midway still
-/// has one entry: `w` and `W` are both `KeyW`.
+/// has one clock: `w` and `W` are both `KeyW`. A code keeps every logical key
+/// pressed under it because bevy releases only the one a release names, and
+/// every symbol shares `Unidentified`.
 #[derive(Resource, Default, Debug)]
-pub(crate) struct HeldKeys(HashMap<KeyCode, (KeyboardInput, Duration)>);
+pub(crate) struct HeldKeys(HashMap<KeyCode, (Vec<KeyboardInput>, Duration)>);
 
 /// How long after the last press/repeat a key without release events is
 /// considered released. Must exceed the OS first-repeat delay.
@@ -65,13 +67,37 @@ pub(crate) fn record_held_keys(
             continue;
         }
         match input.state {
-            ButtonState::Pressed => {
-                held.0.insert(input.key_code, (input.clone(), now));
-            }
-            ButtonState::Released => {
-                held.0.remove(&input.key_code);
-            }
+            ButtonState::Pressed => record_press(&mut held, input, now),
+            ButtonState::Released => record_release(&mut held, input),
         }
+    }
+}
+
+fn record_press(held: &mut HeldKeys, input: &KeyboardInput, now: Duration) {
+    let (presses, at) = held.0.entry(input.key_code).or_default();
+    if !presses
+        .iter()
+        .any(|press| press.logical_key == input.logical_key)
+    {
+        presses.push(input.clone());
+    }
+    *at = now;
+}
+
+/// An identified code's physical key is up, whatever its other logical keys;
+/// `Unidentified` is the one code [`physical_code`](crate::physical_code)
+/// gives several physical keys, so under it only the named one is.
+fn record_release(held: &mut HeldKeys, input: &KeyboardInput) {
+    if !matches!(input.key_code, KeyCode::Unidentified(_)) {
+        held.0.remove(&input.key_code);
+        return;
+    }
+    let Some((presses, _)) = held.0.get_mut(&input.key_code) else {
+        return;
+    };
+    presses.retain(|press| press.logical_key != input.logical_key);
+    if presses.is_empty() {
+        held.0.remove(&input.key_code);
     }
 }
 
@@ -116,7 +142,11 @@ pub(crate) fn release_keys_on_focus_loss(
     if !focus.read().any(|message| !message.focused) {
         return;
     }
-    keys.write_batch(held.0.drain().map(|(_, (press, _))| release_of(press)));
+    keys.write_batch(
+        held.0
+            .drain()
+            .flat_map(|(_, (presses, _))| presses.into_iter().map(release_of)),
+    );
     lost.write(KeyboardFocusLost);
 }
 
@@ -151,7 +181,7 @@ fn expire_held(
 ) -> impl Iterator<Item = KeyboardInput> {
     held.0
         .extract_if(move |_, (_, at)| now.saturating_sub(*at) >= timeout)
-        .map(|(_, (press, _))| release_of(press))
+        .flat_map(|(_, (presses, _))| presses.into_iter().map(release_of))
 }
 
 #[cfg(test)]
@@ -169,7 +199,7 @@ mod tests {
 
     use super::{
         HeldKeys, ReleaseTimeout, expire_held, expire_held_keys, record_held_keys,
-        release_buttons_on_focus_loss, release_keys_on_focus_loss,
+        release_buttons_on_focus_loss, release_keys_on_focus_loss, release_of,
     };
     use crate::{InputCapabilities, physical_code};
 
@@ -191,7 +221,7 @@ mod tests {
     fn holding(key: Key, at: Duration) -> HeldKeys {
         let mut held = HeldKeys::default();
         let pressed = press(key);
-        held.0.insert(pressed.key_code, (pressed, at));
+        held.0.insert(pressed.key_code, (vec![pressed], at));
         held
     }
 
@@ -246,7 +276,7 @@ mod tests {
         world
     }
 
-    fn expired_after(modifier_keys: bool, pressed: &[Key]) -> Vec<KeyCode> {
+    fn expired_after(modifier_keys: bool, pressed: &[Key]) -> Vec<KeyboardInput> {
         let mut world = world();
         world.insert_resource(InputCapabilities::default().with_modifier_keys(modifier_keys));
         let record = world.register_system(record_held_keys);
@@ -260,18 +290,35 @@ mod tests {
         world
             .resource_mut::<Messages<KeyboardInput>>()
             .drain()
-            .map(|input| input.key_code)
             .collect()
+    }
+
+    fn codes(inputs: Vec<KeyboardInput>) -> Vec<KeyCode> {
+        let mut codes: Vec<_> = inputs.into_iter().map(|input| input.key_code).collect();
+        codes.sort();
+        codes
+    }
+
+    fn logical_keys(inputs: &[KeyboardInput]) -> Vec<&Key> {
+        inputs.iter().map(|input| &input.logical_key).collect()
+    }
+
+    // `;` and `/` are both `Unidentified`.
+    #[test]
+    fn symbols_sharing_a_code_each_expire() {
+        let released = expired_after(true, &[character(";"), character("/")]);
+        assert_eq!(logical_keys(&released), [&character(";"), &character("/")]);
     }
 
     // Ctrl held past the timeout while Right repeats.
     #[test]
     fn a_synthesized_modifier_is_never_expired() {
         let held = [Key::Control, Key::ArrowRight];
-        assert_eq!(expired_after(false, &held), [KeyCode::ArrowRight]);
-        let mut kitty = expired_after(true, &held);
-        kitty.sort();
-        assert_eq!(kitty, [KeyCode::ControlLeft, KeyCode::ArrowRight]);
+        assert_eq!(codes(expired_after(false, &held)), [KeyCode::ArrowRight]);
+        assert_eq!(
+            codes(expired_after(true, &held)),
+            [KeyCode::ControlLeft, KeyCode::ArrowRight]
+        );
     }
 
     // The gesture a raw-byte probe caught: hold `w`, press shift, release
@@ -288,6 +335,24 @@ mod tests {
         });
         world.run_system(record).unwrap();
         assert!(world.resource::<HeldKeys>().0.is_empty());
+    }
+
+    #[test]
+    fn a_symbols_release_leaves_another_symbol_held() {
+        let mut world = world();
+        let record = world.register_system(record_held_keys);
+        world.write_message(press(character(";")));
+        world.write_message(press(character("/")));
+        world.write_message(release_of(press(character("/"))));
+        world.run_system(record).unwrap();
+        let held: Vec<_> = world
+            .resource::<HeldKeys>()
+            .0
+            .values()
+            .flat_map(|(presses, _)| presses)
+            .map(|press| &press.logical_key)
+            .collect();
+        assert_eq!(held, [&character(";")]);
     }
 
     fn on_focus_change(focused: bool, pressed: &[Key]) -> (Vec<KeyboardInput>, usize) {
@@ -326,6 +391,12 @@ mod tests {
             assert!(released.iter().any(|input| input.logical_key == key));
         }
         assert_eq!(lost, 1);
+    }
+
+    #[test]
+    fn losing_focus_releases_symbols_sharing_a_code() {
+        let (released, _) = on_focus_change(false, &[character(";"), character("/")]);
+        assert_eq!(logical_keys(&released), [&character(";"), &character("/")]);
     }
 
     #[test]
