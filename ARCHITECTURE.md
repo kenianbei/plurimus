@@ -115,18 +115,21 @@ propagation marks it with - once in `PropagateCameras` so input routes against
 it, and again in `Last`, where the same propagation runs a second time so a
 subtree hidden during the frame is not drawn by it. Every reader reads the
 landed marker, which is what lets a popover or a menu be hidden by its root
-alone. `UiArea` requires it, local to what being half of where;
-`CameraViewports` carries a camera to its viewport with the same default
-fallback, and `local_area` is `resolve_area`'s inverse, for a crate holding a
-screen rect that has to be stored camera-locally. `PresenterPlugin<B>` diffs the
-composed frame and writes changed cells through any ratatui-core `Backend`, and
-applies `TerminalCursor` - the terminal's own caret, which a screen reader
-follows and an input method anchors to - outside that diff, because a caret
-crossing a cell changes no cell's content and the diff skips a frame where
-nothing differs. Drawing moves the terminal's cursor to the last cell written,
-so a frame that draws puts a shown cursor back as well, in the same flush.
-Position and visibility go through `Backend`; the shape is a backend's to serve.
-Re-exports `ratatui_core`.
+alone - bevy's tab navigation through a mirror, since it prunes by
+`InheritedVisibility`: `plurimus_ui` writes that onto every hidden entity
+without a `Visibility` of its own, in `UiSystems::Areas` and again after one
+more resolve in `PostUpdate`, where upstream's menu takes focus. `UiArea`
+requires it, local to what being half of where; `CameraViewports` carries a
+camera to its viewport with the same default fallback, and `local_area` is
+`resolve_area`'s inverse, for a crate holding a screen rect that has to be
+stored camera-locally. `PresenterPlugin<B>` diffs the composed frame and writes
+changed cells through any ratatui-core `Backend`, and applies `TerminalCursor` -
+the terminal's own caret, which a screen reader follows and an input method
+anchors to - outside that diff, because a caret crossing a cell changes no
+cell's content and the diff skips a frame where nothing differs. Drawing moves
+the terminal's cursor to the last cell written, so a frame that draws puts a
+shown cursor back as well, in the same flush. Position and visibility go through
+`Backend`; the shape is a backend's to serve. Re-exports `ratatui_core`.
 
 ### plurimus_term
 

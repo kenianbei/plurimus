@@ -162,6 +162,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dropped before drawing. A camera's depths now reach every reader whenever it
   carries `DepthReadback`. The `lander` example's depth modes draw too, its
   camera now rendering with `Msaa::Off`, which depth readback needs.
+- **Tab skips a hidden subtree.** Tab could focus a widget beneath a
+  `Propagate(Hidden)` parent, since bevy's tab navigation prunes by
+  `InheritedVisibility` and a widget carries none. Every entity hidden that way
+  now reads as `InheritedVisibility::HIDDEN` until it is shown again, unless it
+  carries `Visibility`, which hides through its own writer - so a `bevy_ui` node
+  under a hidden root is skipped only when that root carries no `Visibility` of
+  its own.
 
 ## [0.10.1] - 2026-11-10
 
