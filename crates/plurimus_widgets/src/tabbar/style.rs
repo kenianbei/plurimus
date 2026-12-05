@@ -31,7 +31,7 @@ use plurimus_ui::{
 
 pub(crate) type TabItemsChanged = Changed<ComputedWidgetArea>;
 
-pub(crate) type TabBarSelfChanged = Or<(Changed<Children>, Changed<TabBarLook>, Changed<TabList>)>;
+pub(crate) type TabBarSelfChanged = Or<(Changed<TabBarLook>, Changed<TabList>)>;
 
 type Bars<'w, 's> = Query<
     'w,
@@ -42,7 +42,7 @@ type Bars<'w, 's> = Query<
         Has<ComputedDisabled>,
         Option<&'static UiStyle>,
         &'static ComputedWidgetArea,
-        &'static Children,
+        Option<&'static Children>,
         Ref<'static, ContentDirty<TabBar>>,
         &'static mut StylistCache,
         &'static mut UiWidget,
@@ -71,7 +71,8 @@ pub(crate) fn style_tab_bars(
         }
         let gaps = look.divider.as_ref().map_or_else(Vec::new, |_| {
             let placed: Vec<Rect> = children
-                .iter()
+                .into_iter()
+                .flatten()
                 .filter_map(|&child| items.get(child).ok())
                 .map(|rect| rect.0)
                 .collect();
