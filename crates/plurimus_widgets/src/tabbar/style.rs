@@ -31,7 +31,7 @@ use plurimus_ui::{
 
 pub(crate) type TabItemsChanged = Changed<ComputedWidgetArea>;
 
-pub(crate) type TabBarSelfChanged = Or<(Changed<Children>, Changed<TabBarLook>, Changed<TabList>)>;
+pub(crate) type TabBarSelfChanged = Or<(Changed<TabBarLook>, Changed<TabList>)>;
 
 type Bars<'w, 's> = Query<
     'w,

@@ -43,7 +43,6 @@ type TableRowsChanged = Or<(
 // The cursor is absent by design: it reaches the stylist through
 // `StylistCache`, which needs no ordering against whatever moved it.
 type TableSelfChanged = Or<(
-    Changed<Children>,
     Changed<TableColumns>,
     Changed<TableStripe>,
     Changed<TableLayout>,
@@ -183,7 +182,7 @@ pub(crate) fn style_tables(
         let (stripe, checked, layout, symbol) = look;
         let (selection, active, column) = cursor;
         let (area, scroll) = extent;
-        let children = children.map(|children| &**children).unwrap_or_default();
+        let children = children.map(|children| &children[..]).unwrap_or_default();
         // `Copy` scalars, compared here so neither the cursor nor a resize
         // needs system ordering against whatever moved it.
         let width = solve_width(*area, scroll);

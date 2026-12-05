@@ -49,7 +49,6 @@ type ListRowsChanged = Or<(
 // The cursor row is absent by design: it reaches the stylist hashed into
 // `StylistCache`, which needs no ordering against whatever moved it.
 type ListSelfChanged = Or<(
-    Changed<Children>,
     Changed<ListBoxCursor>,
     Changed<ListBoxSelectionMarker>,
     Changed<ListBoxStripe>,
@@ -169,7 +168,7 @@ pub(crate) fn style_listboxes(
             width,
             overflow: theme.overflow,
         };
-        let children = children.map(|children| &**children).unwrap_or_default();
+        let children = children.map(|children| &children[..]).unwrap_or_default();
         *widget = list_widget((children, &items), active.0, (gutters, fit), styles);
     }
 }

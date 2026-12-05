@@ -105,13 +105,14 @@ pub(crate) fn row_height(text: Option<&ListItemText>) -> u16 {
 /// Forwards a row's change to the container that draws it.
 ///
 /// `RowsChanged` says what counts as a row edit and `SelfChanged` what
-/// counts as a change to the container itself; the markers `Container` and
-/// `Row` are matched here, so neither filter carries its own `With`.
+/// counts as a change to the container itself, beside its rows coming and
+/// going, which is watched here; the markers `Container` and `Row` are
+/// matched here too, so neither filter carries its own `With`.
 pub(crate) fn mark_dirty_content<Container, Row, RowsChanged, SelfChanged>(
     rows: Query<&ChildOf, (With<Row>, RowsChanged)>,
-    changed: Query<Entity, (With<Container>, SelfChanged)>,
-    // Losing the last child removes `Children` outright, which no
-    // `Changed<Children>` in `SelfChanged` reports.
+    changed: Query<Entity, (With<Container>, Or<(Changed<Children>, SelfChanged)>)>,
+    // Losing the last child removes `Children` outright, which `Changed`
+    // never reports.
     mut emptied: RemovedComponents<Children>,
     mut content: Query<&mut ContentDirty<Container>>,
 ) where
@@ -144,7 +145,7 @@ pub(crate) fn mark_cleared<Container: Component, C: Component>(
     mut content: Query<&mut ContentDirty<Container>>,
 ) {
     // A despawned row resolves to nothing, which is right: its container
-    // hears about it through `Changed<Children>` instead.
+    // hears about it through its own `Children` instead.
     for row in removed.read() {
         if let Ok(mut dirty) = parents
             .get(row)
@@ -203,10 +204,10 @@ pub(crate) fn repair_active_descendants<Container, Row>(
 /// scrolls with its body.
 ///
 /// Only a list box's rows can be taller than one line, through
-/// [`ListItemText`], so the height query and the [`ContentDirty`] term of
-/// the filter are both inert for a table: its rows read `None` and its
-/// extent can only move when a row is added or removed. Carrying them here
-/// is what keeps one sync for both containers.
+/// [`ListItemText`], so the height query is inert for a table: its rows
+/// read `None` and its extent can only move when a row is added or removed.
+/// The [`ContentDirty`] term reports a row's edit and, for both containers,
+/// the last row going, which takes `Children` with it.
 pub(crate) fn sync_row_scroll<Container: Component, Row: Component>(
     mut containers: Query<
         (&ComputedWidgetArea, Option<&Children>, &mut ScrollArea),
