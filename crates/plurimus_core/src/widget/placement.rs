@@ -56,10 +56,11 @@ pub struct UiStackIndex(pub u32);
 ///
 /// Hide a subtree by putting `Propagate(Hidden)` on its root and show it by
 /// removing that; bevy's propagation lands this marker and takes it back.
-/// Resolved twice a frame - in
+/// Resolved in
 /// [`CameraSystems::PropagateCameras`](crate::CameraSystems::PropagateCameras),
 /// so input routes against it, and in `Last`, so a subtree hidden during the
-/// frame is not drawn by it. Read it rather than write it.
+/// frame is not drawn by it; `plurimus_ui` resolves it once more in
+/// `PostUpdate`, for upstream's focus readers. Read it rather than write it.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hidden;
 

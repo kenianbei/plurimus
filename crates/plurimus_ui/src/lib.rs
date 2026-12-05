@@ -231,7 +231,6 @@ fn add_schedule(app: &mut App) {
                 .chain()
                 .in_set(UiSystems::Areas),
             interaction::propagate_disabled.in_set(UiSystems::Areas),
-            interaction::mirror_hidden.in_set(UiSystems::Areas),
             scroll::settle_scroll_offsets.in_set(UiSystems::Settle),
             // The widget backend runs after the pass that ranks every other
             // backend's hits, so that pass reads none of its own.
@@ -254,4 +253,5 @@ fn add_schedule(app: &mut App) {
     app.add_systems(Last, cursor::sync_terminal_cursor);
     app.register_required_components::<ComputedNode, UiStackIndex>();
     app.add_systems(PostUpdate, stack::compute_stack.in_set(UiSystems::Stack));
+    interaction::install_hidden_mirror(app);
 }
