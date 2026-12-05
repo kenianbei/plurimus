@@ -253,4 +253,5 @@ fn add_schedule(app: &mut App) {
     app.add_systems(Last, cursor::sync_terminal_cursor);
     app.register_required_components::<ComputedNode, UiStackIndex>();
     app.add_systems(PostUpdate, stack::compute_stack.in_set(UiSystems::Stack));
+    interaction::install_hidden_mirror(app);
 }
