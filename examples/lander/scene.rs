@@ -8,6 +8,7 @@ use bevy_light::{CascadeShadowConfigBuilder, DirectionalLight, GlobalAmbientLigh
 use bevy_math::{Quat, Vec3};
 use bevy_mesh::{Mesh, Mesh3d};
 use bevy_pbr::{MeshMaterial3d, StandardMaterial};
+use bevy_render::view::Msaa;
 use bevy_shape::Sphere;
 use bevy_transform::components::Transform;
 use bevy_world_serialization::WorldAssetRoot;
@@ -86,8 +87,10 @@ fn spawn_camera(commands: &mut Commands) {
         }),
         TerminalCamera::Fill,
         Strategy3d::default(),
-        // Feeds the depth-sourced edge overlay modes.
+        // Feeds the depth-sourced edge overlay modes; a multisampled depth
+        // texture cannot be read back.
         DepthReadback,
+        Msaa::Off,
         Transform::from_translation(CAMERA_POSITION).looking_at(CAMERA_TARGET, Vec3::Y),
     ));
 }

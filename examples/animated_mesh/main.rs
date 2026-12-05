@@ -26,13 +26,14 @@ use bevy_light::{CascadeShadowConfigBuilder, DirectionalLight, GlobalAmbientLigh
 use bevy_math::{EulerRot, Quat, Vec3};
 use bevy_mesh::{Mesh, Mesh3d, Meshable};
 use bevy_pbr::{MeshMaterial3d, PbrPlugin, StandardMaterial};
+use bevy_render::view::Msaa;
 use bevy_shape::Plane3d;
 use bevy_transform::components::Transform;
 use bevy_world_serialization::{WorldAssetRoot, WorldInstanceReady, WorldSerializationPlugin};
 use camera::{ORBIT_TARGET, Orbit};
 use plurimus::core::{CellSize, CorePlugin, TerminalCamera};
 use plurimus::crossterm::CrosstermPlugin;
-use plurimus::render3d::{Plugin3d, Render3dPlugins, Strategy3d};
+use plurimus::render3d::{DepthReadback, Plugin3d, Render3dPlugins, Strategy3d};
 
 const ASSET_ROOT: &str = "examples/animated_mesh/assets";
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -172,6 +173,10 @@ fn setup_camera_and_environment(
         Strategy3d::default(),
         Tonemapping::None,
         DebandDither::Disabled,
+        // Feeds the depth-sourced edge overlay modes; a multisampled depth
+        // texture cannot be read back.
+        DepthReadback,
+        Msaa::Off,
     ));
 
     // Plane

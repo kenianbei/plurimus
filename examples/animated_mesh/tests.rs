@@ -89,19 +89,28 @@ fn t_cycles_through_all_four_strategies() {
 }
 
 #[test]
-fn e_toggles_the_luminance_edge_overlay() {
+fn e_cycles_the_edge_overlay_at_the_measured_depth_threshold() {
     let mut app = keys_app();
     let camera = app.world_mut().spawn(Strategy3d::default()).id();
 
     let mut seen = Vec::new();
-    for _ in 0..2 {
+    for _ in 0..4 {
         write_key(&mut app, character('e'));
         app.update();
         let overlay = app.world().entity(camera).get::<EdgeOverlay>();
-        seen.push(overlay.map(|overlay| overlay.source));
+        seen.push(overlay.map(|overlay| (overlay.source, overlay.depth_threshold)));
     }
 
-    assert_eq!(seen, [Some(EdgeSource::Luminance), None]);
+    let at_threshold = |source| Some((source, render_keys::DEPTH_THRESHOLD));
+    assert_eq!(
+        seen,
+        [
+            at_threshold(EdgeSource::Luminance),
+            at_threshold(EdgeSource::Depth),
+            at_threshold(EdgeSource::Both),
+            None,
+        ]
+    );
 }
 
 #[test]
