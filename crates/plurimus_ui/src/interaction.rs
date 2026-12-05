@@ -5,10 +5,13 @@
 //! `bevy_picking` resolves [`Hovered`], [`Pressed`] and the pointer events
 //! widget crates observe from there.
 
+use bevy_camera::visibility::{InheritedVisibility, Visibility};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::{Entity, EntityHashSet};
 use bevy_ecs::hierarchy::Children;
-use bevy_ecs::prelude::{Commands, Component, Has, Local, Query, With, Without};
+use bevy_ecs::prelude::{
+    Added, Commands, Component, Has, Local, Query, RemovedComponents, With, Without,
+};
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::{
     CameraViewports, ComputedUiCamera, Hidden, UiArea, UiStackIndex, UiWidget, resolve_area,
@@ -41,6 +44,25 @@ pub use bevy_ui_widgets::{Activate, ValueChange};
 /// already flagged that way is removed with its ancestor's.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct ComputedDisabled;
+
+/// Mirrors [`Hidden`] into the [`InheritedVisibility`] tab navigation prunes
+/// by, on entities that carry no [`Visibility`] - those have their own writer
+/// - and takes back only what it wrote.
+pub(crate) fn mirror_hidden(
+    hidden: Query<Entity, (Added<Hidden>, Without<Visibility>)>,
+    mut shown: RemovedComponents<Hidden>,
+    unhidden: Query<(), (Without<Hidden>, Without<Visibility>)>,
+    mut commands: Commands,
+) {
+    for entity in shown.read().filter(|entity| unhidden.contains(*entity)) {
+        commands.entity(entity).try_remove::<InheritedVisibility>();
+    }
+    for entity in &hidden {
+        commands
+            .entity(entity)
+            .try_insert(InheritedVisibility::HIDDEN);
+    }
+}
 
 /// What [`propagate_disabled`] carries between frames: the flags it wrote,
 /// and the frame's reach, kept to reuse its allocation.

@@ -231,6 +231,7 @@ fn add_schedule(app: &mut App) {
                 .chain()
                 .in_set(UiSystems::Areas),
             interaction::propagate_disabled.in_set(UiSystems::Areas),
+            interaction::mirror_hidden.in_set(UiSystems::Areas),
             scroll::settle_scroll_offsets.in_set(UiSystems::Settle),
             // The widget backend runs after the pass that ranks every other
             // backend's hits, so that pass reads none of its own.
