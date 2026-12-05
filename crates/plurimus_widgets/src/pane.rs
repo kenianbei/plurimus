@@ -14,27 +14,23 @@ use bevy_input_focus::{IsFocused, IsFocusedHelper};
 use plurimus_core::ratatui_core::buffer::Buffer;
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::Style;
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::ratatui_core::text::Line;
 use plurimus_core::ratatui_core::widgets::Widget;
 use ratatui_widgets::block::Block;
-use ratatui_widgets::borders::BorderType;
 
+use crate::WidgetBorder;
 use plurimus_core::UiWidget;
 use plurimus_ui::{
     InteractionState, Stylable, StylistCache, TextOverflow, UiLabel, UiStyle, UiTheme, hashed_bits,
 };
 
-/// A bordered region titled by its [`UiLabel`]. Not focusable itself:
-/// "focused" means focus sits on a descendant.
+/// A bordered region titled by its [`UiLabel`], its border set by a
+/// [`WidgetBorder`]. Not focusable itself: "focused" means focus sits on a
+/// descendant.
 #[derive(Component, Debug, Clone, Copy)]
 #[require(StylistCache)]
 pub struct Pane;
-
-/// The border a [`Pane`] draws; a pane without one draws
-/// [`BorderType::Plain`]. Every border type is one cell thick, so the title
-/// fits the same way in each.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct PaneBorder(pub BorderType);
 
 /// Spawn bundle for a pane; parent widgets to it so the border follows
 /// their focus.
@@ -50,7 +46,7 @@ pub(crate) fn style_panes(
             Entity,
             Ref<UiLabel>,
             Option<&UiStyle>,
-            Option<&PaneBorder>,
+            Option<&WidgetBorder>,
             &mut StylistCache,
             &mut UiWidget,
         ),
@@ -65,7 +61,7 @@ pub(crate) fn style_panes(
             continue;
         }
         let style = next.style(&theme);
-        let border = border.map_or(BorderType::Plain, |PaneBorder(border)| *border);
+        let border = border.map_or(border::PLAIN, |WidgetBorder(border)| *border);
         *widget = UiWidget::new(PaneFrame {
             drawn: framed(label.0.clone(), style, border),
             title: label.0.clone(),
@@ -85,7 +81,7 @@ struct PaneFrame {
     drawn: Block<'static>,
     title: Line<'static>,
     style: Style,
-    border: BorderType,
+    border: border::Set<'static>,
     overflow: TextOverflow,
 }
 
@@ -101,9 +97,9 @@ impl Widget for &PaneFrame {
     }
 }
 
-fn framed(title: Line<'static>, style: Style, border: BorderType) -> Block<'static> {
+fn framed(title: Line<'static>, style: Style, border: border::Set<'static>) -> Block<'static> {
     Block::bordered()
-        .border_type(border)
+        .border_set(border)
         .title(title)
         .border_style(style)
         .title_style(style)

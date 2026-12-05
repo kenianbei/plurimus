@@ -3,10 +3,10 @@
 use bevy_app::App;
 use bevy_ecs::prelude::ChildOf;
 use plurimus_core::ratatui_core::layout::Rect;
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::{CorePlugin, Edge, TerminalCamera, TerminalSize};
 use plurimus_test::composed_frame;
 use plurimus_ui::UiArea;
-use plurimus_widgets::ratatui_widgets::borders::BorderType;
 use plurimus_widgets::{
     ControlOrientation, SelectedTab, TabBarLook, TabList, WidgetsPlugin, tab_bar, tab_item,
 };
@@ -76,14 +76,14 @@ fn padded() {
 
 #[test]
 fn boxed_plain() {
-    let look = TabBarLook::default().with_border(Some(BorderType::Plain));
+    let look = TabBarLook::default().with_border(Some(border::PLAIN));
     insta::assert_snapshot!(render(24, 3, look));
 }
 
 #[test]
 fn boxed_rounded_divided() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Rounded))
+        .with_border(Some(border::ROUNDED))
         .with_divider(Some(" ".into()));
     insta::assert_snapshot!(render(26, 3, look));
 }
@@ -91,7 +91,7 @@ fn boxed_rounded_divided() {
 #[test]
 fn joined_bottom() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Rounded))
+        .with_border(Some(border::ROUNDED))
         .with_joined(Some(Edge::Bottom));
     insta::assert_snapshot!(render(28, 3, look));
 }
@@ -99,7 +99,7 @@ fn joined_bottom() {
 #[test]
 fn joined_top() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Plain))
+        .with_border(Some(border::PLAIN))
         .with_joined(Some(Edge::Top));
     insta::assert_snapshot!(render(28, 3, look));
 }
@@ -107,14 +107,14 @@ fn joined_top() {
 #[test]
 fn joined_on_an_edge_along_the_bar_stays_closed() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Plain))
+        .with_border(Some(border::PLAIN))
         .with_joined(Some(Edge::Left));
     assert_eq!(
         render(28, 3, look),
         render(
             28,
             3,
-            TabBarLook::default().with_border(Some(BorderType::Plain))
+            TabBarLook::default().with_border(Some(border::PLAIN))
         )
     );
 }
@@ -122,7 +122,25 @@ fn joined_on_an_edge_along_the_bar_stays_closed() {
 #[test]
 fn quadrant_borders_cannot_join() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::QuadrantOutside))
+        .with_border(Some(border::QUADRANT_OUTSIDE))
+        .with_joined(Some(Edge::Bottom));
+    insta::assert_snapshot!(render(24, 3, look));
+}
+
+#[test]
+fn an_apps_own_border_set_cannot_join() {
+    const ASCII_BORDER: border::Set = border::Set {
+        top_left: "+",
+        top_right: "+",
+        bottom_left: "+",
+        bottom_right: "+",
+        vertical_left: "|",
+        vertical_right: "|",
+        horizontal_top: "-",
+        horizontal_bottom: "-",
+    };
+    let look = TabBarLook::default()
+        .with_border(Some(ASCII_BORDER))
         .with_joined(Some(Edge::Bottom));
     insta::assert_snapshot!(render(24, 3, look));
 }
@@ -146,14 +164,14 @@ fn vertical_boxed() {
     insta::assert_snapshot!(render_vertical(
         9,
         9,
-        TabBarLook::default().with_border(Some(BorderType::Plain))
+        TabBarLook::default().with_border(Some(border::PLAIN))
     ));
 }
 
 #[test]
 fn vertical_joined_right() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Plain))
+        .with_border(Some(border::PLAIN))
         .with_joined(Some(Edge::Right));
     insta::assert_snapshot!(render_vertical(9, 11, look));
 }
@@ -161,7 +179,7 @@ fn vertical_joined_right() {
 #[test]
 fn vertical_joined_left() {
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Rounded))
+        .with_border(Some(border::ROUNDED))
         .with_joined(Some(Edge::Left));
     insta::assert_snapshot!(render_vertical(9, 11, look));
 }

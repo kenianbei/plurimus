@@ -5,11 +5,11 @@ use bevy_app::App;
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::prelude::ChildOf;
 use plurimus_core::ratatui_core::layout::{Constraint, Rect};
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::ratatui_core::text::{Line, Text};
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::composed_frame;
 use plurimus_ui::{TextOverflow, UiArea, UiTheme};
-use plurimus_widgets::ratatui_widgets::borders::BorderType;
 use plurimus_widgets::{
     ControlOrientation, ListItemText, ListItemTrailing, TabBarLook, TabList, WidgetsPlugin, button,
     button_width, checkbox, list_item, listbox, pane, tab_bar, tab_item, table, table_header,
@@ -111,7 +111,7 @@ fn a_boxed_vertical_tab_is_cut_inside_its_box() {
         orientation: ControlOrientation::Vertical,
         ..TabList::default()
     };
-    let look = TabBarLook::default().with_border(Some(BorderType::Plain));
+    let look = TabBarLook::default().with_border(Some(border::PLAIN));
     let bar = spawn_at(&mut app, Rect::new(0, 0, 8, 3), (tab_bar(), list, look));
     app.world_mut()
         .spawn((tab_item("Planning ahead"), ChildOf(bar)));

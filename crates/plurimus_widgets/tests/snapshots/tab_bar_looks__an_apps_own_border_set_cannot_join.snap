@@ -1,0 +1,8 @@
+---
+source: crates/plurimus_widgets/tests/tab_bar_looks.rs
+assertion_line: 145
+expression: "render(24, 3, look)"
+---
++-------++------+       
+| Diary || Plan |       
++-------++------+

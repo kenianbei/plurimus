@@ -23,8 +23,8 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::prelude::Component;
 use plurimus_core::Edge;
 use plurimus_core::ratatui_core::style::{Modifier, Style};
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::ratatui_core::text::Line;
-use ratatui_widgets::borders::BorderType;
 
 use crate::rows::ContentDirty;
 use plurimus_core::UiWidget;
@@ -45,8 +45,9 @@ pub(crate) const FRAME: u16 = 1;
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TabBarLook {
-    /// Boxes each item in this border; `None` draws bare labels.
-    pub border: Option<BorderType>,
+    /// Boxes each item in this border, any ratatui [`border::Set`] one cell
+    /// thick; `None` draws bare labels.
+    pub border: Option<border::Set<'static>>,
     /// Drawn in the one cell between items; `None` leaves them touching.
     pub divider: Option<Line<'static>>,
     /// Cells beside a label, inside any border.
@@ -54,15 +55,16 @@ pub struct TabBarLook {
     /// The edge of the bar the selected box opens onto, drawing a baseline
     /// along it. Only an edge across the bar's axis - `Top` or `Bottom` on
     /// a horizontal bar, `Left` or `Right` on a vertical one - and only a
-    /// border with junction glyphs can join; any other setting draws
-    /// closed boxes.
+    /// border with junction glyphs - one of ratatui's line-drawn sets, not
+    /// the quadrant blocks or an app's own - can join; any other setting
+    /// draws closed boxes.
     pub joined: Option<Edge>,
 }
 
 impl TabBarLook {
     /// Sets the border boxing each item.
     #[must_use]
-    pub const fn with_border(mut self, border: Option<BorderType>) -> Self {
+    pub const fn with_border(mut self, border: Option<border::Set<'static>>) -> Self {
         self.border = border;
         self
     }

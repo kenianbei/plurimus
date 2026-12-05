@@ -26,11 +26,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to the row by the theme's overflow. It is never the value: a `TextMask` leaves
   it readable, and it is never copied or submitted. The bevy_ui node field is
   unchanged; it takes upstream's placeholder when bevy ships one.
-- **A pane draws the border its app chooses.** A `PaneBorder(BorderType)` on a
-  `Pane` sets its border - rounded, double, thick, any ratatui `BorderType` -
-  and a pane without one stays plain. The pane keeps its own stylist, so the
-  focus-within highlight and the title's fit are unchanged; matching an app's
-  rounded frame no longer means taking the pane's look with `StylistDisabled`.
+- **A pane or a menu popup draws the border its app chooses.** A
+  `WidgetBorder(border::Set)` on a `Pane` or a menu popup sets its border - a
+  ratatui set such as `border::ROUNDED`, one from `BorderType::to_border_set`,
+  or an app's own, an ASCII fallback for instance - and one without it stays
+  plain. Each keeps its own stylist, so the pane's focus-within highlight and
+  its title's fit are unchanged; matching an app's frame or glyph set no longer
+  means taking the look with `StylistDisabled`.
 - **`button_width(label)`**, the cells a stock `button` draws in, its brackets
   included: the narrowest rect that cuts nothing of the label, measured by
   display width so a double-width glyph counts as two. The stylist draws through
@@ -117,6 +119,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   out of the anchor's window attaches to the part still drawn. `with_cell` is
   unchanged; code assigning the field writes
   `cells = Some(Rect::new(x, y, 1, 1))`.
+- **Breaking: a tab bar's border is any border set.** `TabBarLook::border` is an
+  `Option<border::Set<'static>>` and `with_border` takes one, so a bar draws an
+  app's own glyphs as ratatui's `Block::border_set` does; write
+  `Some(border::ROUNDED)` where `Some(BorderType::Rounded)` was. Every named
+  border draws as before, and a joined look joins on the same ones - ratatui's
+  line-drawn sets; any other set, an app's own included, draws closed boxes, as
+  the quadrant borders do.
 
 ### Fixed
 

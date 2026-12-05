@@ -118,7 +118,7 @@ pub(crate) fn item_rects(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui_widgets::borders::BorderType;
+    use plurimus_core::ratatui_core::symbols::border;
 
     const HORIZONTAL: ControlOrientation = ControlOrientation::Horizontal;
 
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn border_makes_items_three_thick_and_wider() {
-        let look = TabBarLook::default().with_border(Some(BorderType::Plain));
+        let look = TabBarLook::default().with_border(Some(border::PLAIN));
         let rects = item_rects(&look, HORIZONTAL, Rect::new(0, 0, 20, 3), &[3]);
         assert_eq!(rects, [Rect::new(0, 0, 7, 3)]);
     }
@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn a_bar_too_thin_for_boxes_draws_none() {
-        let look = TabBarLook::default().with_border(Some(BorderType::Plain));
+        let look = TabBarLook::default().with_border(Some(border::PLAIN));
         assert_eq!(
             item_rects(&look, HORIZONTAL, Rect::new(0, 0, 20, 1), &[3]),
             [Rect::ZERO]

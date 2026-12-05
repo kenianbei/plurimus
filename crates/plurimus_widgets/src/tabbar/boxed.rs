@@ -3,34 +3,39 @@
 //! `border::Set` carries corners and sides only, so a box that meets a
 //! baseline takes its junctions from the matching `line::Set`: an active box
 //! opens onto the baseline through two turned corners, a closed one sits on
-//! it through two tees. A border with no line set - the quadrant blocks -
-//! cannot join and draws closed.
+//! it through two tees. A border with no line set - the quadrant blocks, an
+//! app's own - cannot join and draws closed.
 
 use plurimus_core::Edge;
 use plurimus_core::ratatui_core::buffer::Buffer;
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::Style;
-use plurimus_core::ratatui_core::symbols::line;
+use plurimus_core::ratatui_core::symbols::{border, line};
 use plurimus_core::ratatui_core::text::Line;
 use plurimus_core::ratatui_core::widgets::Widget;
 use plurimus_ui::TextOverflow;
 use ratatui_widgets::block::{Block, Padding};
-use ratatui_widgets::borders::BorderType;
 
-pub(crate) const fn border_lines(border: BorderType) -> Option<line::Set<'static>> {
-    match border {
-        BorderType::Plain
-        | BorderType::LightDoubleDashed
-        | BorderType::HeavyDoubleDashed
-        | BorderType::LightTripleDashed
-        | BorderType::HeavyTripleDashed
-        | BorderType::LightQuadrupleDashed
-        | BorderType::HeavyQuadrupleDashed => Some(line::NORMAL),
-        BorderType::Rounded => Some(line::ROUNDED),
-        BorderType::Double => Some(line::DOUBLE),
-        BorderType::Thick => Some(line::THICK),
-        BorderType::QuadrantInside | BorderType::QuadrantOutside => None,
-    }
+/// Each line-drawn border set and the line set its junctions come from; a
+/// dashed border joins in solid lines, having no dashed junctions.
+const JOINS: [(border::Set<'static>, line::Set<'static>); 10] = [
+    (border::PLAIN, line::NORMAL),
+    (border::LIGHT_DOUBLE_DASHED, line::NORMAL),
+    (border::HEAVY_DOUBLE_DASHED, line::NORMAL),
+    (border::LIGHT_TRIPLE_DASHED, line::NORMAL),
+    (border::HEAVY_TRIPLE_DASHED, line::NORMAL),
+    (border::LIGHT_QUADRUPLE_DASHED, line::NORMAL),
+    (border::HEAVY_QUADRUPLE_DASHED, line::NORMAL),
+    (border::ROUNDED, line::ROUNDED),
+    (border::DOUBLE, line::DOUBLE),
+    (border::THICK, line::THICK),
+];
+
+pub(crate) fn border_lines(border: border::Set<'static>) -> Option<line::Set<'static>> {
+    JOINS
+        .iter()
+        .find(|(set, _)| *set == border)
+        .map(|(_, lines)| *lines)
 }
 
 /// The edge a look joins on, with the glyphs its border joins in.
@@ -42,7 +47,7 @@ pub(crate) struct Joint {
 
 pub(crate) struct Boxed {
     pub(crate) label: Line<'static>,
-    pub(crate) border: BorderType,
+    pub(crate) border: border::Set<'static>,
     pub(crate) padding: u16,
     pub(crate) style: Style,
     pub(crate) joint: Option<Joint>,
@@ -53,7 +58,7 @@ pub(crate) struct Boxed {
 impl Widget for &Boxed {
     fn render(self, area: Rect, buffer: &mut Buffer) {
         let block = Block::bordered()
-            .border_type(self.border)
+            .border_set(self.border)
             .padding(Padding::horizontal(self.padding))
             .style(self.style);
         let label = Rect {
