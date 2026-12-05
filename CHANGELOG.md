@@ -52,6 +52,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Dependency requirements name the releases plurimus is tested against.**
+  Every external requirement asks for at least the newest release rather than a
+  bare minor - bevy `0.20.1`, `ratatui-textarea` `0.9.5`, `tui-scrollview`
+  `0.6.8`, `unicode-segmentation` `1.13.3`, the wasm-bindgen family at
+  `0.2.130` - so an app taking this release resolves at least those. None moves
+  to a new minor, and the minimum supported Rust version stays 1.97.1.
+  `plurimus_web` depends on bevy and the other plurimus crates only on `wasm32`,
+  where its browser half builds; elsewhere it is `GridFit` alone and pulls in
+  none of them.
 - **Breaking: widgets and `bevy_ui` nodes stack in one order, the entity tree's,
   and `UiOrder` is removed.** Order is now what it is on a bevy window: a child
   draws over its parent, a later sibling over an earlier one, `ZIndex` reorders
