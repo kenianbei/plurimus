@@ -22,13 +22,13 @@ use bevy_ecs::prelude::{
 use bevy_ecs::system::SystemParam;
 use plurimus::core::ratatui_core::layout::Rect;
 use plurimus::core::ratatui_core::style::{Color, Style};
+use plurimus::core::ratatui_core::symbols::border;
 use plurimus::core::{CorePlugin, Edge, Hidden, Propagate, TerminalCamera, UiArea, UiWidget};
 use plurimus::crossterm::CrosstermPlugin;
 use plurimus::term::bevy_input::ButtonState;
 use plurimus::term::bevy_input::keyboard::{Key, KeyboardInput};
 use plurimus::ui::bevy_input_focus::{FocusCause, InputFocus};
 use plurimus::ui::{UiLabel, ValueChange};
-use plurimus::widgets::ratatui_widgets::borders::BorderType;
 use plurimus::widgets::ratatui_widgets::paragraph::Paragraph;
 use plurimus::widgets::{
     ControlOrientation, SelectedTab, TabActivation, TabBarActiveStyle, TabBarLook, TabList,
@@ -60,11 +60,11 @@ const SETTINGS: usize = 3;
 const LOOKS: [(&str, fn() -> TabBarLook); 5] = [
     ("joined", || {
         TabBarLook::default()
-            .with_border(Some(BorderType::Rounded))
+            .with_border(Some(border::ROUNDED))
             .with_joined(Some(Edge::Bottom))
     }),
     ("boxed", || {
-        TabBarLook::default().with_border(Some(BorderType::Plain))
+        TabBarLook::default().with_border(Some(border::PLAIN))
     }),
     ("divided", || {
         TabBarLook::default().with_divider(Some("\u{2502}".into()))

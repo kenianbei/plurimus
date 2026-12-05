@@ -8,11 +8,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::ChildOf;
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::{Color, Style};
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::ratatui_core::text::Line;
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::{composed_styled_frame, set_focus, widget_content};
 use plurimus_ui::{InteractionDisabled, StylistDisabled, UiArea, UiLabel, UiStyle};
-use plurimus_widgets::ratatui_widgets::borders::BorderType;
 use plurimus_widgets::{
     SelectedTab, TabBarActiveStyle, TabBarLook, WidgetsPlugin, tab_bar, tab_item,
 };
@@ -163,7 +163,7 @@ fn a_boxed_active_item_styles_its_frame_with_its_label() {
     app.insert_resource(TerminalSize::new(20, 3));
     let bar = spawn_bar(&mut app);
     app.world_mut().entity_mut(bar.bar).insert((
-        TabBarLook::default().with_border(Some(BorderType::Plain)),
+        TabBarLook::default().with_border(Some(border::PLAIN)),
         UiArea::Fixed(Rect::new(0, 0, 20, 3)),
     ));
     app.update();

@@ -606,8 +606,10 @@ patches `TabBarActiveStyle` over the selected tab, beneath its own `UiStyle`,
 frame and label alike. A boxed tab is a `Block` with ratatui's padding; on a
 joined look the selected box clears its joined edge and turns its two corners
 outward while every closed box tees its corners into the baseline, glyphs taken
-from the `line::Set` matching the `BorderType`, which is why the quadrant
-borders draw closed.
+from the `line::Set` matching the border set, which is why the quadrant borders
+and an app's own sets draw closed. The bar's border is any ratatui
+`border::Set`, and so is the pane's and the menu popup's, through the
+`WidgetBorder` component both read.
 
 A stylist rebuilds a widget's `UiWidget` from `plurimus_ui`'s `UiTheme` when the
 state it last drew differs from the current one, or when its label changed, not

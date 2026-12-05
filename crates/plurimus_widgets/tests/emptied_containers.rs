@@ -6,10 +6,10 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::hierarchy::{ChildOf, Children};
 use plurimus_core::ratatui_core::layout::{Constraint, Position, Rect, Size};
 use plurimus_core::ratatui_core::style::{Color, Style};
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::{CorePlugin, Edge, TerminalCamera, TerminalSize};
 use plurimus_test::{composed_frame, composed_styled_frame};
 use plurimus_ui::{ScrollArea, ScrollOffset, TextOverflow, UiArea, UiTheme};
-use plurimus_widgets::ratatui_widgets::borders::BorderType;
 use plurimus_widgets::{
     ActiveDescendant, TabBarLook, TableSelection, WidgetsPlugin, list_item, listbox, tab_bar,
     tab_item, table, table_row,
@@ -183,7 +183,7 @@ fn a_table_with_no_columns_and_no_rows_draws_its_resting_style() {
 fn a_joined_tab_bar_with_no_tabs_draws_its_baseline() {
     let mut app = app();
     let look = TabBarLook::default()
-        .with_border(Some(BorderType::Plain))
+        .with_border(Some(border::PLAIN))
         .with_joined(Some(Edge::Bottom));
     app.world_mut()
         .spawn((tab_bar(), look, UiArea::Fixed(AREA)));

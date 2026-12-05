@@ -22,11 +22,13 @@ use bevy_input_focus::{FocusCause, InputFocus};
 use plurimus_core::ratatui_core::buffer::Buffer;
 use plurimus_core::ratatui_core::layout::{Rect, Size};
 use plurimus_core::ratatui_core::style::Style;
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::ratatui_core::text::Line;
 use plurimus_core::ratatui_core::widgets::Widget;
 use ratatui_widgets::block::Block;
 use ratatui_widgets::clear::Clear;
 
+use crate::WidgetBorder;
 use crate::fitted::{FittedLabel, LabelFrame};
 use crate::popover::Popover;
 use plurimus_core::{Hidden, Propagate, UiWidget};
@@ -34,7 +36,7 @@ use plurimus_ui::bevy_ui_widgets::{
     MenuAction, MenuButton, MenuEvent, MenuFocusState, MenuItem, MenuPopup,
 };
 use plurimus_ui::{Hovered, PressFocusDisabled, UiLabel, UiStyle, UiTheme, WheelReceptive};
-use plurimus_ui::{InteractionState, LabeledQuery, Stylable, StylistCache, restyle};
+use plurimus_ui::{InteractionState, LabeledQuery, Stylable, StylistCache, hashed_bits, restyle};
 
 /// Spawn bundle for a menu button; parent its [`menu_popup`] to it.
 pub fn menu_button(label: impl Into<Line<'static>>) -> impl Bundle {
@@ -48,7 +50,8 @@ pub fn menu_button(label: impl Into<Line<'static>>) -> impl Bundle {
     )
 }
 
-/// Spawn bundle for a menu popup; parent it to its `anchor` button.
+/// Spawn bundle for a menu popup; parent it to its `anchor` button. A
+/// [`WidgetBorder`] beside it sets its border.
 ///
 /// Hidden until its button opens it. A press on its frame keeps focus on
 /// the item that holds it rather than walking up to the button, whose focus
@@ -145,30 +148,42 @@ pub(crate) fn style_menu_items(
 
 pub(crate) fn style_menu_popups(
     theme: Res<UiTheme>,
-    mut popups: Query<(Option<&UiStyle>, &mut StylistCache, &mut UiWidget), Stylable<MenuPopup>>,
+    mut popups: Query<
+        (
+            Option<&UiStyle>,
+            Option<&WidgetBorder>,
+            &mut StylistCache,
+            &mut UiWidget,
+        ),
+        Stylable<MenuPopup>,
+    >,
 ) {
-    for (over, mut cache, mut widget) in &mut popups {
+    for (over, border, mut cache, mut widget) in &mut popups {
         // A popup frame has no hover or press to resolve, so its state is
         // the override alone.
-        let next = StylistCache::new(InteractionState::default(), over);
+        let next =
+            StylistCache::new(InteractionState::default(), over).with_value(hashed_bits(border));
         if !cache.redraws(next, theme.is_changed()) {
             continue;
         }
         *widget = UiWidget::new(PopupFrame {
             style: next.style(&theme),
+            border: border.map_or(border::PLAIN, |WidgetBorder(border)| *border),
         });
     }
 }
 
-/// Opaque popup body with a line border, so lower widgets never show
-/// through the menu.
+/// Opaque popup body with a border, so lower widgets never show through
+/// the menu.
 struct PopupFrame {
     style: Style,
+    border: border::Set<'static>,
 }
 
 impl Widget for &PopupFrame {
     fn render(self, area: Rect, buffer: &mut Buffer) {
         Widget::render(Clear, area, buffer);
-        Widget::render(Block::bordered().style(self.style), area, buffer);
+        let frame = Block::bordered().border_set(self.border).style(self.style);
+        Widget::render(frame, area, buffer);
     }
 }

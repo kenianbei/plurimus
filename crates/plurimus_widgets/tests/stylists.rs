@@ -5,6 +5,7 @@ use bevy_ecs::prelude::ChildOf;
 use bevy_input_focus::InputFocus;
 use plurimus_core::ratatui_core::layout::Rect;
 use plurimus_core::ratatui_core::style::{Color, Style};
+use plurimus_core::ratatui_core::symbols::border;
 use plurimus_core::{CorePlugin, TerminalCamera, TerminalSize};
 use plurimus_test::{
     composed_styled_frame, set_focus, write_move_to, write_press_at, write_release_at,
@@ -267,15 +268,14 @@ fn pane_border_follows_focus_within() {
 #[test]
 fn a_pane_border_survives_focus_and_leaves_with_its_component() {
     use plurimus_test::composed_frame;
-    use plurimus_widgets::ratatui_widgets::borders::BorderType;
-    use plurimus_widgets::{PaneBorder, pane};
+    use plurimus_widgets::{WidgetBorder, pane};
 
     let mut app = app(10, 3);
     let side = app
         .world_mut()
         .spawn((
             pane("side"),
-            PaneBorder(BorderType::Rounded),
+            WidgetBorder(border::ROUNDED),
             UiArea::Fixed(Rect::new(0, 0, 10, 3)),
         ))
         .id();
@@ -300,7 +300,7 @@ fn a_pane_border_survives_focus_and_leaves_with_its_component() {
         "the focus restyle keeps the border"
     );
 
-    app.world_mut().entity_mut(side).remove::<PaneBorder>();
+    app.world_mut().entity_mut(side).remove::<WidgetBorder>();
     app.update();
     assert_eq!(corner(&app), Some('┌'), "removing it redraws plain");
 }
@@ -308,18 +308,51 @@ fn a_pane_border_survives_focus_and_leaves_with_its_component() {
 #[test]
 fn a_cut_pane_title_keeps_its_border() {
     use plurimus_test::composed_frame;
-    use plurimus_widgets::ratatui_widgets::borders::BorderType;
-    use plurimus_widgets::{PaneBorder, pane};
+    use plurimus_widgets::{WidgetBorder, pane};
 
     let mut app = app(6, 3);
     app.insert_resource(UiTheme::default().with_overflow(TextOverflow::Ellipsis("…")));
     app.world_mut().spawn((
         pane("a title far too long"),
-        PaneBorder(BorderType::Double),
+        WidgetBorder(border::DOUBLE),
         UiArea::Fixed(Rect::new(0, 0, 6, 3)),
     ));
 
     app.update();
 
     assert_eq!(composed_frame(&app).chars().next(), Some('╔'));
+}
+
+/// A border set ratatui does not ship, as an app's ASCII fallback draws.
+const ASCII_BORDER: border::Set = border::Set {
+    top_left: "+",
+    top_right: "+",
+    bottom_left: "+",
+    bottom_right: "+",
+    vertical_left: "|",
+    vertical_right: "|",
+    horizontal_top: "-",
+    horizontal_bottom: "-",
+};
+
+#[test]
+fn a_pane_draws_an_apps_own_border_set_and_its_cut_title() {
+    use plurimus_test::composed_frame;
+    use plurimus_widgets::{WidgetBorder, pane};
+
+    let mut app = app(6, 3);
+    app.insert_resource(UiTheme::default().with_overflow(TextOverflow::Ellipsis("…")));
+    app.world_mut().spawn((
+        pane("a title far too long"),
+        WidgetBorder(ASCII_BORDER),
+        UiArea::Fixed(Rect::new(0, 0, 6, 3)),
+    ));
+
+    app.update();
+
+    let frame = composed_frame(&app);
+    let rows: Vec<&str> = frame.lines().collect();
+    assert_eq!(rows[0], "+a t…+", "{frame}");
+    assert_eq!(rows[1], "|    |", "{frame}");
+    assert_eq!(rows[2], "+----+", "{frame}");
 }

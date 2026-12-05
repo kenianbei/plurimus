@@ -174,3 +174,32 @@ fn a_popup_lifted_while_open_keeps_its_items_above_it() {
     click(&mut app, 3, 2);
     assert_eq!(activations(&app), 2, "the press reached the item");
 }
+
+#[test]
+fn a_popup_draws_the_border_set_it_is_given_until_it_is_taken_away() {
+    use plurimus_core::ratatui_core::symbols::border;
+    use plurimus_widgets::WidgetBorder;
+
+    let mut app = app();
+    let menu = spawn_menu(&mut app);
+    app.update();
+    click(&mut app, 2, 0);
+    assert!(composed_frame(&app).contains("│ Open │"));
+
+    let double = WidgetBorder(border::DOUBLE);
+    app.world_mut().entity_mut(menu.popup).insert(double);
+    app.update();
+    assert!(
+        composed_frame(&app).contains("║ Open ║"),
+        "adding it redraws"
+    );
+
+    app.world_mut()
+        .entity_mut(menu.popup)
+        .remove::<WidgetBorder>();
+    app.update();
+    assert!(
+        composed_frame(&app).contains("│ Open │"),
+        "removing it redraws plain"
+    );
+}
