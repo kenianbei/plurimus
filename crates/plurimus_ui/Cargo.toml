@@ -30,7 +30,7 @@ unicode-segmentation = { workspace = true }
 unicode-width = { workspace = true }
 
 [dev-dependencies]
-insta = "1"
+insta = "1.49.0"
 plurimus_test = { workspace = true }
 ratatui-widgets = { workspace = true }
 

@@ -24,7 +24,7 @@ ratatui-widgets = { workspace = true }
 
 [dev-dependencies]
 bevy_math = { workspace = true }
-insta = "1"
+insta = "1.49.0"
 plurimus_test = { workspace = true }
 
 [lints]
