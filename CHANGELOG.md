@@ -12,8 +12,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ported to the terminal: the skinned glTF fox on its run cycle, drawn through
   the 3d readback pipeline. Upstream's setup and ready observer are kept by name
   and body, so the file reads beside bevy's; the fox model ships with its CC0
-  and CC BY 4.0 credits. `t` cycles the cell strategy and `e` toggles the
-  luminance edge overlay. The camera orbits the fox by itself until space stops
+  and CC BY 4.0 credits. `t` cycles the cell strategy and `e` cycles the edge
+  overlay through luminance, depth and both, the depth modes at a threshold
+  measured for the fox. The camera orbits the fox by itself until space stops
   it; arrows or a left drag turn it and the wheel zooms. Runs with
   `--features 3d`.
 - **The README opens on a 2d/3d pair**: the `pong` recording beside a recording
@@ -155,6 +156,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   app stacking overlays lifts it, covered its own rows, and a press on a row
   reached the popup instead. Rows now stack over their popup as its children, as
   every child does under the one stacking order above.
+- **Depth edges draw.** An `EdgeOverlay` with a `Depth` or `Both` source drew
+  nothing unless its camera also carried `DepthOcclusion` or a
+  `Strategy3d::Depth`: the depth frame was read back from the GPU and then
+  dropped before drawing. A camera's depths now reach every reader whenever it
+  carries `DepthReadback`. The `lander` example's depth modes draw too, its
+  camera now rendering with `Msaa::Off`, which depth readback needs.
 
 ## [0.10.1] - 2026-11-10
 
